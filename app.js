@@ -1,0 +1,337 @@
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=s=>String(s).replace(/[^A-Za-z0-9_-]/g,c=>'~'+c.charCodeAt(0).toString(16));
+const norm=s=>String(s||'').trim().toUpperCase();
+const FINE=matchMedia('(pointer:fine)').matches;
+const foc=el=>{if(el&&FINE)el.focus()};
+const S={shelves:new Map,products:new Map,stock:new Map,orders:new Map};
+let sb=null,ready=false;
+
+/* ---------- storage: shared db, else this browser ---------- */
+const LS='wms-v1';
+function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');for(const c in S)for(const[k,v]of Object.entries(d[c]||{}))S[c].set(k,v)}catch(e){}}
+function lsSave(){try{const d={};for(const c in S)d[c]=Object.fromEntries(S[c]);localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
+function put(col,id,val){
+  S[col].set(id,val);render();lsSave();
+  if(sb)sb.from('docs').upsert({col,id,data:val,updated_at:new Date().toISOString()}).then(({error})=>{if(error)flash('ما انحفظ: '+error.message,true)});
+}
+function del(col,id){
+  S[col].delete(id);render();lsSave();
+  if(sb)sb.from('docs').delete().eq('col',col).eq('id',id).then(({error})=>{if(error)flash('ما انحذف: '+error.message,true)});
+}
+let flashEl=null;
+function flash(t,err){const el=flashEl||$('rMsg');el.textContent=t;el.className='msg'+(err?' err':'')}
+
+/* ---------- helpers ---------- */
+const stockOf=bc=>[...S.stock.values()].filter(s=>s.barcode===bc&&s.qty>0).sort((a,b)=>b.qty-a.qty);
+const onShelf=sh=>[...S.stock.values()].filter(s=>s.shelf===sh&&s.qty>0);
+const pname=bc=>{const p=S.products.get(key(bc));return p?(p.name||'بدون اسم')+(p.variant?' · '+p.variant:''):'منتج غير معرّف'};
+function addStock(shelf,bc,n){
+  const id=key(shelf+'|'+bc),cur=S.stock.get(id);
+  const q=Math.max(0,(cur?.qty||0)+n);
+  S.stock.set(id,{shelf,barcode:bc,qty:q,at:Date.now()});render();lsSave();
+  // server adds atomically, so two phones scanning at once never lose a count
+  if(sb)sb.rpc('add_stock',{p_id:id,p_shelf:shelf,p_barcode:bc,p_delta:n}).then(({error})=>{if(error)flash('ما انحفظ: '+error.message,true)});
+}
+function ensureProduct(bc){if(!S.products.has(key(bc)))put('products',key(bc),{barcode:bc,name:'',variant:''})}
+
+/* ---------- tabs ---------- */
+const tabs=[...document.querySelectorAll('nav button')];
+function show(t){
+  if(!$(t))t='home';
+  tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));
+  const f={receive:'rShelf',find:'fQ'}[t];if(f)setTimeout(()=>foc($(f)),50);
+}
+tabs.forEach(b=>b.onclick=()=>{location.hash=b.dataset.t});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+
+/* ---------- receive ---------- */
+let curShelf='';const log=[];
+$('rShelf').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  const c=norm($('rShelf').value);if(!c)return;
+  flashEl=$('rMsg');
+  if(!S.shelves.has(key(c))){flash('الرف '+c+' مش معرّف. ضيفه من تبويب الرفوف أولاً.',true);$('rShelf').select();return}
+  curShelf=c;$('rShelf').value=c;
+  $('rShelfName').innerHTML='الرف الحالي: <span class="shelf">'+esc(c)+'</span> · فيه '+onShelf(c).reduce((a,s)=>a+s.qty,0)+' قطعة';
+  flash('تمام، هلق امسح المنتجات');foc($('rProd'));
+});
+$('rProd').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  const bc=$('rProd').value.trim();if(!bc)return;
+  flashEl=$('rMsg');
+  // scanned a shelf label by mistake → switch shelf
+  if(S.shelves.has(key(norm(bc)))){$('rShelf').value=norm(bc);$('rProd').value='';$('rShelf').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return}
+  if(!curShelf){flash('امسح الرف أولاً',true);foc($('rShelf'));return}
+  const n=Math.max(1,parseInt($('rQty').value)||1);
+  ensureProduct(bc);addStock(curShelf,bc,n);
+  log.unshift({shelf:curShelf,bc,n,t:new Date()});log.length=Math.min(log.length,30);
+  flash('+'+n+' ← '+pname(bc)+' على '+curShelf);
+  $('rProd').value='';$('rQty').value=1;foc($('rProd'));
+  $('rShelfName').innerHTML='الرف الحالي: <span class="shelf">'+esc(curShelf)+'</span> · فيه '+onShelf(curShelf).reduce((a,s)=>a+s.qty,0)+' قطعة';
+  renderLog();
+});
+function renderLog(){
+  $('rLog').innerHTML=log.length?'<table class="stack"><thead><tr><th>الوقت</th><th>المنتج</th><th>الرف</th><th>الكمية</th><th></th></tr></thead><tbody>'+
+  log.map((l,i)=>`<tr><td>${l.t.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(pname(l.bc))}<br><span class="hint code">${esc(l.bc)}</span></td><td><span class="shelf">${esc(l.shelf)}</span></td><td>+${l.n}</td><td><button class="x" data-undo="${i}">تراجع</button></td></tr>`).join('')+'</tbody></table>':'ما في شي لهلق';
+}
+$('rLog').onclick=e=>{const i=e.target.dataset.undo;if(i==null)return;const l=log[i];addStock(l.shelf,l.bc,-l.n);log.splice(i,1);renderLog();flashEl=$('rMsg');flash('تم التراجع')};
+
+/* ---------- shelves ---------- */
+$('sAdd').onclick=()=>{
+  const z=norm($('sZone').value).replace(/[^A-Z0-9]/g,'');const a=+$('sFrom').value,b=+$('sTo').value,lv=+$('sLv').value;
+  flashEl=$('sMsg');
+  if(!z||a<1||b<a||lv<1||(b-a+1)*lv>2000){flash('تأكد من الأرقام (أكثر شي 2000 رف بالمرة)',true);return}
+  let n=0;for(let r=a;r<=b;r++)for(let l=1;l<=lv;l++){const c=`${z}-${String(r).padStart(2,'0')}-${l}`;if(!S.shelves.has(key(c))){put('shelves',key(c),{code:c});n++}}
+  flash('انضاف '+n+' رف');
+};
+const sel=new Set();
+function renderShelves(){
+  const q=norm($('sQ').value);
+  const list=[...S.shelves.values()].filter(s=>s.code.includes(q)).sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
+  $('sList').innerHTML=list.length?'<div class="scroll"><table><thead><tr><th>✓</th><th>الرف</th><th>القطع</th><th>المنتجات</th><th></th></tr></thead><tbody>'+
+  list.slice(0,500).map(s=>{const st=onShelf(s.code);return `<tr><td><input type="checkbox" style="width:22px;min-height:22px" data-sel="${esc(s.code)}" ${sel.has(s.code)?'checked':''} aria-label="تحديد"></td><td><span class="shelf">${esc(s.code)}</span></td><td>${st.reduce((a,x)=>a+x.qty,0)}</td><td>${st.length}</td><td>${st.length?'':`<button class="x" data-del="${esc(s.code)}">حذف</button>`}</td></tr>`}).join('')+
+  '</tbody></table></div>'+(list.length>500?'<p class="hint">عم يظهر أول 500. استعمل الفلترة.</p>':''):'<p class="hint">ما في رفوف لهلق. ضيف مجموعة من فوق.</p>';
+  $('sPrint').disabled=!sel.size;$('sPrint').textContent=sel.size?`تنزيل ${sel.size} ملصق للطباعة`:'تنزيل الملصقات للطباعة';
+}
+$('sQ').oninput=renderShelves;
+$('sList').onchange=e=>{const c=e.target.dataset.sel;if(c==null)return;e.target.checked?sel.add(c):sel.delete(c);renderShelves()};
+$('sList').onclick=e=>{const c=e.target.dataset.del;if(c)del('shelves',key(c)),sel.delete(c)};
+$('sAll').onclick=()=>{const q=norm($('sQ').value);const l=[...S.shelves.values()].filter(s=>s.code.includes(q));const all=l.every(s=>sel.has(s.code));l.forEach(s=>all?sel.delete(s.code):sel.add(s.code));renderShelves()};
+function barcodeSvg(text){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  try{JsBarcode(svg,text,{format:'CODE128',height:60,fontSize:20,margin:6})}catch(e){return ''}
+  return svg.outerHTML;
+}
+$('sPrint').onclick=()=>{
+  const codes=[...sel].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  $('printArea').innerHTML='<div class="g">'+codes.map(c=>`<div class="l"><b>${esc(c)}</b>${barcodeSvg(c)}</div>`).join('')+'</div>';
+  setTimeout(()=>print(),100);
+};
+
+/* ---------- products ---------- */
+$('pAdd').onclick=()=>{
+  const bc=$('pCode').value.trim();if(!bc)return;
+  put('products',key(bc),{barcode:bc,name:$('pName').value.trim(),variant:$('pVar').value.trim()});
+  ['pCode','pName','pVar'].forEach(i=>$(i).value='');foc($('pCode'));
+};
+$('pCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const p=S.products.get(key($('pCode').value.trim()));if(p){$('pName').value=p.name;$('pVar').value=p.variant}foc($('pName'))}});
+function renderProducts(){
+  const q=$('pQ').value.trim().toLowerCase();
+  const list=[...S.products.values()].filter(p=>(p.barcode+' '+p.name+' '+p.variant).toLowerCase().includes(q)).sort((a,b)=>(a.name||'ي').localeCompare(b.name||'ي','ar'));
+  $('pList').innerHTML=list.length?'<table class="stack"><thead><tr><th>المنتج</th><th>الباركود</th><th>المخزون</th><th>الرفوف</th><th></th></tr></thead><tbody>'+
+  list.slice(0,400).map(p=>{const st=stockOf(p.barcode);return `<tr><td>${esc(p.name||'بدون اسم')}${p.variant?' · '+esc(p.variant):''}</td><td class="code">${esc(p.barcode)}</td><td><b>${st.reduce((a,s)=>a+s.qty,0)}</b></td><td>${st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join(' ')}</td><td><button class="x" data-edit="${esc(p.barcode)}" style="color:inherit">تعديل</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">ما في منتجات.</p>';
+}
+$('pQ').oninput=renderProducts;
+$('pList').onclick=e=>{const bc=e.target.dataset.edit;if(bc==null)return;const p=S.products.get(key(bc));$('pCode').value=p.barcode;$('pName').value=p.name;$('pVar').value=p.variant;foc($('pName'));scrollTo({top:0,behavior:'smooth'})};
+
+/* ---------- find ---------- */
+function renderFind(){
+  const q=$('fQ').value.trim();if(!q){$('fRes').innerHTML='';return}
+  const Q=norm(q);
+  if(S.shelves.has(key(Q))){
+    const st=onShelf(Q);
+    $('fRes').innerHTML=`<div class="card"><h3 style="margin-top:0">محتويات الرف <span class="shelf">${esc(Q)}</span></h3>`+(st.length?'<table class="stack"><thead><tr><th>المنتج</th><th>الباركود</th><th>الكمية</th></tr></thead><tbody>'+st.map(s=>`<tr><td>${esc(pname(s.barcode))}</td><td class="code">${esc(s.barcode)}</td><td><b>${s.qty}</b></td></tr>`).join('')+'</tbody></table>':'<p class="hint">الرف فاضي</p>')+'</div>';return;
+  }
+  const lq=q.toLowerCase();
+  const ps=[...S.products.values()].filter(p=>p.barcode===q||(p.name+' '+p.variant+' '+p.barcode).toLowerCase().includes(lq)).slice(0,30);
+  $('fRes').innerHTML=ps.length?ps.map(p=>{const st=stockOf(p.barcode);return `<div class="card" style="margin-bottom:10px"><b>${esc(pname(p.barcode))}</b> <span class="hint code">${esc(p.barcode)}</span><div style="margin-top:6px">${st.length?st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join('&nbsp; '):'<span class="msg err">ما في مخزون</span>'}</div></div>`}).join(''):'<p class="hint">ما لقيت شي</p>';
+}
+$('fQ').oninput=renderFind;
+$('fQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();renderFind();$('fQ').select()}});
+
+/* ---------- orders ---------- */
+let lines=[];
+$('newOrderBtn').onclick=()=>{lines=[];$('oNo').value='';$('oCust').value='';$('oMsg').textContent='';renderLines();$('dlg').showModal();foc($('oNo'))};
+$('oCancel').onclick=()=>$('dlg').close();
+function addLine(){
+  const bc=$('oProd').value.trim();if(!bc)return;const n=Math.max(1,parseInt($('oQty').value)||1);
+  const l=lines.find(x=>x.barcode===bc);l?l.qty+=n:lines.push({barcode:bc,qty:n});
+  $('oProd').value='';$('oQty').value=1;foc($('oProd'));renderLines();
+}
+$('oAddLine').onclick=addLine;
+$('oProd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addLine()}});
+$('oNo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();foc($('oProd'))}});
+function renderLines(){
+  $('oLines').innerHTML=lines.length?'<table><thead><tr><th>المنتج</th><th>الكمية</th><th>المتوفر</th><th></th></tr></thead><tbody>'+lines.map((l,i)=>{const av=stockOf(l.barcode).reduce((a,s)=>a+s.qty,0);return `<tr><td>${esc(pname(l.barcode))}<br><span class="hint code">${esc(l.barcode)}</span></td><td>${l.qty}</td><td style="${av<l.qty?'color:var(--bad);font-weight:700':''}">${av}</td><td><button class="x" data-rm="${i}">×</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">ضيف منتجات للطلب</p>';
+}
+$('oLines').onclick=e=>{const i=e.target.dataset.rm;if(i!=null){lines.splice(i,1);renderLines()}};
+$('oSave').onclick=()=>{
+  const no=$('oNo').value.trim();
+  if(!no){$('oMsg').textContent='اكتب رقم الطلب';return}
+  if(S.orders.has(key(no))){$('oMsg').textContent='في طلب بنفس الرقم';return}
+  if(!lines.length){$('oMsg').textContent='ضيف منتج واحد على الأقل';return}
+  put('orders',key(no),{no,channel:$('oCh').value,customer:$('oCust').value.trim(),items:lines,status:'new',created:Date.now(),picked:{}});
+  $('dlg').close();openPick(no);
+};
+function plan(o){
+  // allocate each item from shelves, largest stock first; then sort by shelf code = walking route
+  const rows=[],short=[];
+  for(const it of o.items){let need=it.qty;for(const s of stockOf(it.barcode)){if(!need)break;const t=Math.min(need,s.qty);rows.push({shelf:s.shelf,barcode:it.barcode,qty:t});need-=t}if(need)short.push({barcode:it.barcode,qty:need})}
+  rows.sort((a,b)=>a.shelf.localeCompare(b.shelf,'en',{numeric:true}));
+  return{rows,short};
+}
+const fmtD=t=>new Date(t).toLocaleString('ar',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function renderOrders(){
+  const f=$('oFilter').value;
+  const list=[...S.orders.values()].filter(o=>f==='all'||(f==='done'?o.status==='done':o.status!=='done')).sort((a,b)=>b.created-a.created);
+  $('oList').innerHTML=list.length?'<table class="stack"><thead><tr><th>رقم الطلب</th><th>القناة</th><th>القطع</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+  list.slice(0,300).map(o=>`<tr><td class="code"><b>${esc(o.no)}</b></td><td>${esc(o.channel)}</td><td>${o.items.reduce((a,i)=>a+i.qty,0)}</td><td>${fmtD(o.created)}</td><td>${o.status==='done'?'<span class="pill ok">مكتمل</span>':'<span class="pill new">جديد</span>'}</td><td><button class="g b" data-open="${esc(o.no)}">${o.status==='done'?'عرض':'تجهيز'}</button></td></tr>`).join('')+'</tbody></table>':'<p class="hint">ما في طلبات هون.</p>';
+  const nw=[...S.orders.values()].filter(o=>o.status!=='done').sort((a,b)=>a.created-b.created);
+  $('homeOrders').innerHTML=nw.length?nw.slice(0,8).map(o=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b class="code">${esc(o.no)}</b> · ${esc(o.channel)} · ${o.items.reduce((a,i)=>a+i.qty,0)} قطعة</span><button class="g b" data-open="${esc(o.no)}">تجهيز</button></div>`).join(''):'<p class="hint">ما في طلبات معلقة 👌</p>'.replace(' 👌','');
+}
+$('oFilter').onchange=renderOrders;
+document.addEventListener('click',e=>{const n=e.target.dataset.open;if(n!=null){location.hash='orders';openPick(n)}});
+let pickNo=null;
+function openPick(no){pickNo=no;renderPick();$('pick').scrollIntoView({behavior:'smooth'});setTimeout(()=>foc($('pkScan')),300)}
+function renderPick(){
+  const o=S.orders.get(key(pickNo||''));const el=$('pick');
+  if(!o){el.style.display='none';return}
+  el.style.display='block';
+  const head=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">طلب <span class="code">${esc(o.no)}</span> · ${esc(o.channel)}</h2><button class="g b" id="pkClose">إغلاق</button></div>${o.customer?`<p class="hint">الزبون: ${esc(o.customer)}</p>`:''}`;
+  if(o.status==='done'){
+    el.innerHTML=head+`<p><span class="pill ok">مكتمل</span> ${o.doneAt?fmtD(o.doneAt):''}</p><table class="stack"><thead><tr><th>الرف</th><th>المنتج</th><th>الكمية</th></tr></thead><tbody>`+(o.taken||[]).map(r=>`<tr><td><span class="shelf">${esc(r.shelf)}</span></td><td>${esc(pname(r.barcode))}</td><td>${r.qty}</td></tr>`).join('')+'</tbody></table>';
+    return;
+  }
+  const {rows,short}=plan(o),pk=o.picked||{};
+  const total=rows.reduce((a,r)=>a+r.qty,0),got=Object.values(pk).reduce((a,b)=>a+b,0);
+  el.innerHTML=head+
+  `<label style="margin-top:10px">امسح كل قطعة وقت تسحبها من الرف<span class="scanrow"><input id="pkScan" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="pkScan" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label><div id="pkMsg" class="msg"></div>`+
+  `<p><b>${got}</b> من <b>${total}</b> قطعة · المسار مرتب حسب الرفوف</p>`+
+  '<table class="stack"><thead><tr><th>الرف</th><th>المنتج</th><th>الباركود</th><th>الكمية</th><th>تم</th></tr></thead><tbody>'+
+  (()=>{const left={...pk};return rows.map(r=>{const t=Math.min(left[r.barcode]||0,r.qty);left[r.barcode]=(left[r.barcode]||0)-t;return `<tr class="${t>=r.qty?'done':''}"><td><span class="shelf">${esc(r.shelf)}</span></td><td>${esc(pname(r.barcode))}</td><td class="code">${esc(r.barcode)}</td><td><b>${r.qty}</b></td><td>${t}/${r.qty}</td></tr>`}).join('')})()+'</tbody></table>'+
+  (short.length?`<div class="msg err">ناقص بالمخزون: ${short.map(s=>esc(pname(s.barcode))+' ×'+s.qty).join('، ')}</div>`:'')+
+  `<div class="row" style="justify-content:space-between;margin-top:14px"><button class="x" id="pkDel">حذف الطلب</button><span class="row"><button class="g b" id="pkReset">تصفير المسح</button><button class="b" id="pkDone" ${short.length?'disabled':''}>تم التجهيز — انقص المخزون</button></span></div>`;
+  $('pkClose').onclick=()=>{pickNo=null;renderPick()};
+  $('pkDel').onclick=()=>{if($('pkDel').dataset.sure){del('orders',key(o.no));pickNo=null;renderPick()}else{$('pkDel').dataset.sure=1;$('pkDel').textContent='اضغط مرة تانية للتأكيد'}};
+  $('pkReset').onclick=()=>put('orders',key(o.no),{...o,picked:{}});
+  $('pkDone').onclick=()=>{
+    if(got<total&&!$('pkDone').dataset.sure){$('pkDone').dataset.sure=1;$('pkDone').textContent=`ما انمسح كل شي (${got}/${total}). اضغط للتأكيد`;return}
+    rows.forEach(r=>addStock(r.shelf,r.barcode,-r.qty));
+    put('orders',key(o.no),{...o,status:'done',doneAt:Date.now(),taken:rows});
+  };
+  $('pkScan').addEventListener('keydown',e=>{
+    if(e.key!=='Enter')return;e.preventDefault();
+    const bc=$('pkScan').value.trim();$('pkScan').value='';if(!bc)return;
+    const need=o.items.find(i=>i.barcode===bc);const m=$('pkMsg');
+    if(!need){m.textContent='⚠ هالمنتج مش بالطلب!';m.className='msg err';return}
+    if((pk[bc]||0)>=need.qty){m.textContent='أخدت كل الكمية من هالمنتج';m.className='msg err';return}
+    put('orders',key(o.no),{...o,picked:{...pk,[bc]:(pk[bc]||0)+1}});
+    setTimeout(()=>{$('pkMsg').textContent='✓ '+pname(bc);foc($('pkScan'))},0);
+  });
+}
+
+/* ---------- overview ---------- */
+function renderHome(){
+  const st=[...S.stock.values()];
+  const used=new Set(st.filter(s=>s.qty>0).map(s=>s.shelf));
+  const k=[[st.reduce((a,s)=>a+s.qty,0),'قطعة بالمخزون'],[S.products.size,'منتج'],[S.shelves.size,'رف'],[S.shelves.size-[...S.shelves.values()].filter(s=>used.has(s.code)).length,'رف فاضي'],[[...S.orders.values()].filter(o=>o.status!=='done').length,'طلب بانتظار التجهيز']];
+  $('kpis').innerHTML=k.map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+function render(){if(!ready)return;renderHome();renderShelves();renderProducts();renderOrders();renderPick();renderFind()}
+
+/* ---------- camera scanning ---------- */
+const CONT=new Set(['rProd','pkScan','oProd']); // keep camera open for many scans
+let qr=null,scanTarget=null,lastCode='',lastAt=0;
+function feed(id,code){
+  const el=$(id);if(!el)return;
+  el.value=code;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+}
+async function stopScan(){try{if(qr?.isScanning)await qr.stop()}catch(e){}$('scanDlg').open&&$('scanDlg').close()}
+async function startScan(id){
+  if(typeof Html5Qrcode==='undefined'){alert('الماسح ما تحمّل');return}
+  scanTarget=id;$('scanMsg').textContent='وجّه الكاميرا على الباركود';$('scanDlg').showModal();
+  const F=Html5QrcodeSupportedFormats;
+  qr=qr||new Html5Qrcode('reader',{formatsToSupport:[F.CODE_128,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_39,F.ITF,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  try{
+    await qr.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(Math.min(h,w)*.45)})},code=>{
+      const now=Date.now();if(code===lastCode&&now-lastAt<1500)return;lastCode=code;lastAt=now;
+      navigator.vibrate?.(60);
+      if(CONT.has(scanTarget)){feed(scanTarget,code);$('scanMsg').textContent='✓ '+code+' — امسح التالي أو اضغط إغلاق'}
+      else{const t=scanTarget;stopScan().then(()=>feed(t,code))}
+    });
+  }catch(e){$('scanMsg').textContent='ما قدرت افتح الكاميرا. اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح.'}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(b){e.preventDefault();startScan(b.dataset.scan)}});
+$('scanClose').onclick=stopScan;
+$('scanDlg').addEventListener('cancel',e=>{e.preventDefault();stopScan()});
+
+/* ---------- install ---------- */
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(!standalone)$('installBtn').classList.remove('hide')});
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+if(ios&&!standalone)$('installBtn').classList.remove('hide');
+$('installBtn').onclick=async()=>{
+  if(deferred){deferred.prompt();await deferred.userChoice;deferred=null;$('installBtn').classList.add('hide');return}
+  alert('على الآيفون: اضغط زر المشاركة (المربع مع السهم) تحت بـ Safari، بعدين «إضافة إلى الشاشة الرئيسية».');
+};
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- login & sync ---------- */
+const screen=w=>{for(const s of['login','setup','app'])$(s).classList.toggle('hide',s!==w);$('nav').classList.toggle('hide',w!=='app')};
+function getCfg(){
+  const c=window.WMS_CONFIG||{};if(c.supabaseUrl&&c.supabaseKey)return c;
+  try{return JSON.parse(localStorage.getItem('wms-cfg')||'null')}catch(e){return null}
+}
+let client=null,chan=null;
+async function loadAll(){
+  const all=[];
+  for(let from=0;;from+=1000){
+    const {data,error}=await client.from('docs').select('col,id,data').range(from,from+999);
+    if(error)throw error;all.push(...data);if(data.length<1000)break;
+  }
+  for(const c in S)S[c].clear();
+  for(const r of all)if(S[r.col])S[r.col].set(r.id,r.data);
+  lsSave();render();
+}
+async function startSync(){
+  screen('app');$('logoutBtn').classList.remove('hide');
+  $('status').textContent='جاري تحميل البيانات…';
+  try{await loadAll()}catch(e){$('status').textContent='ما في اتصال — عم تشوف آخر نسخة محفوظة على الموبايل';sb=client;return}
+  sb=client;
+  $('status').textContent='متصل · البيانات مشتركة بين كل الموظفين';
+  chan?.unsubscribe();
+  chan=client.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
+    if(p.eventType==='DELETE'){const o=p.old;if(S[o.col]){S[o.col].delete(o.id)}}
+    else{const n=p.new;if(S[n.col])S[n.col].set(n.id,n.data)}
+    lsSave();render();
+  }).subscribe(s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')$('status').textContent='الاتصال المباشر انقطع — بيرجع لحاله'});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sb)loadAll().catch(()=>{})});
+addEventListener('online',()=>{if(sb)loadAll().then(()=>$('status').textContent='متصل · البيانات مشتركة بين كل الموظفين').catch(()=>{})});
+
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault();$('lMsg').textContent='';
+  const {error}=await client.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
+  if(error){$('lMsg').textContent='الإيميل أو كلمة السر غلط';return}
+  $('lPass').value='';startSync();
+};
+$('logoutBtn').onclick=async()=>{
+  if(localStorage.getItem('wms-mode')==='local'){localStorage.removeItem('wms-mode');location.reload();return}
+  await client?.auth.signOut();try{localStorage.removeItem(LS)}catch(e){}location.reload();
+};
+$('setupForm').onsubmit=e=>{
+  e.preventDefault();const u=$('cUrl').value.trim(),k=$('cKey').value.trim();
+  if(!/^https:\/\/.+/.test(u)||!k)return;
+  localStorage.setItem('wms-cfg',JSON.stringify({supabaseUrl:u,supabaseKey:k}));location.reload();
+};
+$('localBtn').onclick=()=>{localStorage.setItem('wms-mode','local');location.reload()};
+
+/* ---------- boot ---------- */
+lsLoad();ready=true;render();
+(async()=>{
+  if(localStorage.getItem('wms-mode')==='local'){screen('app');$('logoutBtn').classList.remove('hide');$('logoutBtn').textContent='ربط بقاعدة بيانات';$('status').textContent='تجربة: البيانات محفوظة على هالجهاز بس';return}
+  const cfg=getCfg();
+  if(!cfg||typeof supabase==='undefined'){screen('setup');$('status').textContent='';return}
+  client=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true}});
+  const {data}=await client.auth.getSession();
+  if(data.session)startSync();else{screen('login');$('status').textContent=''}
+})();
+
+}
