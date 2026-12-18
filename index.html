@@ -105,24 +105,51 @@
 </section>
 
 <section id="shelves">
-  <h2>الرفوف</h2>
-  <div class="card">
-    <h3 style="margin-top:0">إضافة مجموعة رفوف</h3>
-    <div class="row">
-      <label>المنطقة / الممر<input id="sZone" value="A" maxlength="4" class="code"></label>
-      <label>من رف<input id="sFrom" type="number" min="1" value="1"></label>
-      <label>إلى رف<input id="sTo" type="number" min="1" value="10"></label>
-      <label>عدد الطوابق<input id="sLv" type="number" min="1" value="4"></label>
-      <button class="b" id="sAdd">إضافة</button>
+  <h2>الرفوف وباركود الرفوف</h2>
+  <div class="grid">
+    <div class="card">
+      <h3 style="margin-top:0">رف واحد</h3>
+      <div class="row">
+        <label>كود الرف<input id="s1Code" class="code" placeholder="مثلاً B-07-3" autocomplete="off"></label>
+        <button class="b" id="s1Add">إضافة + باركود</button>
+      </div>
+      <p class="hint">بتقدر تكتب أي كود: حروف وأرقام وشرطة.</p>
     </div>
-    <p class="hint">مثال: المنطقة A، الرف 01، الطابق 1 ← الكود <span class="shelf">A-01-1</span></p>
-  </div>
-  <div class="row" style="margin:16px 0">
-    <label style="flex:1 1 220px">فلترة<input id="sQ" placeholder="مثلاً A-01" class="code"></label>
-    <button class="g b" id="sAll">تحديد الكل</button>
-    <button class="b" id="sPrint" disabled>طباعة الملصقات</button>
+    <div class="card">
+      <h3 style="margin-top:0">مجموعة رفوف</h3>
+      <div class="row">
+        <label style="flex:1 1 90px">الممر<input id="sZone" value="A" maxlength="4" class="code"></label>
+        <label style="flex:1 1 90px">من رف<input id="sFrom" type="number" min="1" value="1"></label>
+        <label style="flex:1 1 90px">إلى رف<input id="sTo" type="number" min="1" value="10"></label>
+        <label style="flex:1 1 90px">الطوابق<input id="sLv" type="number" min="1" value="4"></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="b" id="sAdd">إضافة + باركود</button></div>
+      <p class="hint">مثال: الممر A، الرف 01، الطابق 1 ← <span class="shelf">A-01-1</span></p>
+    </div>
   </div>
   <div id="sMsg" class="msg"></div>
+
+  <div class="card" id="labelBox" style="margin-bottom:20px">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">الباركود الجاهز للطباعة (<span id="selN">0</span>)</h3>
+      <span class="row">
+        <label style="flex:0 1 220px">حجم الملصق<select id="lSize">
+          <option value="a4-3">ورقة A4: ثلاث ملصقات بالسطر</option>
+          <option value="a4-2">ورقة A4: ملصقين كبار بالسطر</option>
+          <option value="roll">طابعة ملصقات 50×30 مم</option>
+          <option value="roll2">طابعة ملصقات 100×50 مم</option>
+        </select></label>
+        <button class="g b" id="sClear">مسح التحديد</button>
+        <button class="b" id="sPrint" disabled>طباعة</button>
+      </span>
+    </div>
+    <div id="lPrev" class="labels"></div>
+  </div>
+
+  <div class="row" style="margin:16px 0">
+    <label style="flex:1 1 220px">كل الرفوف: فلترة<input id="sQ" placeholder="مثلاً A-01" class="code"></label>
+    <button class="g b" id="sAll">تحديد الكل للطباعة</button>
+  </div>
   <div id="sList"></div>
 </section>
 

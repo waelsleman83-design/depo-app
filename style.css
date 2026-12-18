@@ -66,4 +66,5 @@ header{padding-top:max(18px,env(safe-area-inset-top))}
 #printArea .l{border:1px dashed #999;padding:3mm;text-align:center;break-inside:avoid;color:#000;background:#fff}
 #printArea .l b{display:block;font-size:24px}
 #printArea svg{width:100%;height:auto}
-@page{size:A4;margin:8mm}
+
+.lab b{display:block;font-size:22px;line-height:1.1;margin-bottom:2px}

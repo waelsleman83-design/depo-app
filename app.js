@@ -81,35 +81,69 @@ function renderLog(){
 $('rLog').onclick=e=>{const i=e.target.dataset.undo;if(i==null)return;const l=log[i];addStock(l.shelf,l.bc,-l.n);log.splice(i,1);renderLog();flashEl=$('rMsg');flash('تم التراجع')};
 
 /* ---------- shelves ---------- */
+const sel=new Set();
+const byCode=(a,b)=>a.localeCompare(b,'en',{numeric:true});
+function addShelves(codes){
+  let n=0;for(const c of codes){if(!S.shelves.has(key(c))){put('shelves',key(c),{code:c});n++}sel.add(c)}
+  renderShelves();$('labelBox').scrollIntoView({behavior:'smooth',block:'start'});
+  return n;
+}
+$('s1Add').onclick=()=>{
+  const c=norm($('s1Code').value).replace(/\s+/g,'-').replace(/[^A-Z0-9_-]/g,'');
+  flashEl=$('sMsg');if(!c){flash('اكتب كود الرف',true);return}
+  sel.clear();const n=addShelves([c]);$('s1Code').value='';
+  flash(n?'انضاف الرف '+c+'، والباركود تبعه جاهز تحت':'الرف '+c+' موجود من قبل، والباركود تبعه جاهز تحت');
+};
+$('s1Code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('s1Add').click()}});
 $('sAdd').onclick=()=>{
   const z=norm($('sZone').value).replace(/[^A-Z0-9]/g,'');const a=+$('sFrom').value,b=+$('sTo').value,lv=+$('sLv').value;
   flashEl=$('sMsg');
   if(!z||a<1||b<a||lv<1||(b-a+1)*lv>2000){flash('تأكد من الأرقام (أكثر شي 2000 رف بالمرة)',true);return}
-  let n=0;for(let r=a;r<=b;r++)for(let l=1;l<=lv;l++){const c=`${z}-${String(r).padStart(2,'0')}-${l}`;if(!S.shelves.has(key(c))){put('shelves',key(c),{code:c});n++}}
-  flash('انضاف '+n+' رف');
+  const codes=[];for(let r=a;r<=b;r++)for(let l=1;l<=lv;l++)codes.push(`${z}-${String(r).padStart(2,'0')}-${l}`);
+  sel.clear();const n=addShelves(codes);
+  flash('انضاف '+n+' رف جديد، والباركود لـ '+codes.length+' رف جاهز تحت للطباعة');
 };
-const sel=new Set();
+function barcodeSvg(text,h=60,fs=20){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  try{JsBarcode(svg,text,{format:'CODE128',height:h,fontSize:fs,margin:6,displayValue:false})}catch(e){return ''}
+  return svg.outerHTML;
+}
+const label=c=>`<div class="l lab"><b class="code">${esc(c)}</b>${barcodeSvg(c)}</div>`;
+function renderLabels(){
+  const codes=[...sel].sort(byCode);
+  $('selN').textContent=codes.length;
+  $('sPrint').disabled=!codes.length;
+  $('lPrev').innerHTML=codes.length?codes.slice(0,60).map(label).join('')+(codes.length>60?`<p class="hint" style="width:100%">وكمان ${codes.length-60} ملصق رح ينطبعوا.</p>`:''):'<p class="hint">ضيف رف، أو اضغط «باركود» جنب أي رف من القائمة، أو علّم على كذا رف.</p>';
+}
 function renderShelves(){
   const q=norm($('sQ').value);
-  const list=[...S.shelves.values()].filter(s=>s.code.includes(q)).sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
+  const list=[...S.shelves.values()].filter(s=>s.code.includes(q)).sort((a,b)=>byCode(a.code,b.code));
   $('sList').innerHTML=list.length?'<div class="scroll"><table><thead><tr><th>✓</th><th>الرف</th><th>القطع</th><th>المنتجات</th><th></th></tr></thead><tbody>'+
-  list.slice(0,500).map(s=>{const st=onShelf(s.code);return `<tr><td><input type="checkbox" style="width:22px;min-height:22px" data-sel="${esc(s.code)}" ${sel.has(s.code)?'checked':''} aria-label="تحديد"></td><td><span class="shelf">${esc(s.code)}</span></td><td>${st.reduce((a,x)=>a+x.qty,0)}</td><td>${st.length}</td><td>${st.length?'':`<button class="x" data-del="${esc(s.code)}">حذف</button>`}</td></tr>`}).join('')+
-  '</tbody></table></div>'+(list.length>500?'<p class="hint">عم يظهر أول 500. استعمل الفلترة.</p>':''):'<p class="hint">ما في رفوف لهلق. ضيف مجموعة من فوق.</p>';
-  $('sPrint').disabled=!sel.size;$('sPrint').textContent=sel.size?`تنزيل ${sel.size} ملصق للطباعة`:'تنزيل الملصقات للطباعة';
+  list.slice(0,500).map(s=>{const st=onShelf(s.code);return `<tr><td><input type="checkbox" style="width:22px;min-height:22px" data-sel="${esc(s.code)}" ${sel.has(s.code)?'checked':''} aria-label="تحديد"></td><td><span class="shelf">${esc(s.code)}</span></td><td>${st.reduce((a,x)=>a+x.qty,0)}</td><td>${st.length}</td><td style="white-space:nowrap"><button class="g b" style="min-height:36px;padding:4px 12px" data-bc="${esc(s.code)}">باركود</button> ${st.length?'':`<button class="x" data-del="${esc(s.code)}">حذف</button>`}</td></tr>`}).join('')+
+  '</tbody></table></div>'+(list.length>500?'<p class="hint">عم يظهر أول 500. استعمل الفلترة.</p>':''):'<p class="hint">ما في رفوف لهلق. ضيف رف أو مجموعة من فوق.</p>';
+  renderLabels();
 }
 $('sQ').oninput=renderShelves;
 $('sList').onchange=e=>{const c=e.target.dataset.sel;if(c==null)return;e.target.checked?sel.add(c):sel.delete(c);renderShelves()};
-$('sList').onclick=e=>{const c=e.target.dataset.del;if(c)del('shelves',key(c)),sel.delete(c)};
-$('sAll').onclick=()=>{const q=norm($('sQ').value);const l=[...S.shelves.values()].filter(s=>s.code.includes(q));const all=l.every(s=>sel.has(s.code));l.forEach(s=>all?sel.delete(s.code):sel.add(s.code));renderShelves()};
-function barcodeSvg(text){
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  try{JsBarcode(svg,text,{format:'CODE128',height:60,fontSize:20,margin:6})}catch(e){return ''}
-  return svg.outerHTML;
-}
+$('sList').onclick=e=>{
+  const d=e.target.dataset.del;if(d){del('shelves',key(d));sel.delete(d);return}
+  const b=e.target.dataset.bc;if(b){sel.clear();sel.add(b);renderShelves();$('labelBox').scrollIntoView({behavior:'smooth',block:'start'})}
+};
+$('sAll').onclick=()=>{const q=norm($('sQ').value);const l=[...S.shelves.values()].filter(s=>s.code.includes(q));const all=l.length&&l.every(s=>sel.has(s.code));l.forEach(s=>all?sel.delete(s.code):sel.add(s.code));renderShelves()};
+$('sClear').onclick=()=>{sel.clear();renderShelves()};
+const SIZES={
+  'a4-3':{page:'A4',margin:'8mm',cols:3,w:'auto',h:'auto',font:'24px'},
+  'a4-2':{page:'A4',margin:'8mm',cols:2,w:'auto',h:'auto',font:'34px'},
+  'roll':{page:'50mm 30mm',margin:'0',cols:1,w:'50mm',h:'30mm',font:'14px',each:true},
+  'roll2':{page:'100mm 50mm',margin:'0',cols:1,w:'100mm',h:'50mm',font:'26px',each:true}
+};
+try{const v=localStorage.getItem('wms-lsize');if(v&&SIZES[v])$('lSize').value=v}catch(e){}
+$('lSize').onchange=()=>{try{localStorage.setItem('wms-lsize',$('lSize').value)}catch(e){}};
 $('sPrint').onclick=()=>{
-  const codes=[...sel].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
-  $('printArea').innerHTML='<div class="g">'+codes.map(c=>`<div class="l"><b>${esc(c)}</b>${barcodeSvg(c)}</div>`).join('')+'</div>';
-  setTimeout(()=>print(),100);
+  const z=SIZES[$('lSize').value];const codes=[...sel].sort(byCode);
+  const css=`@page{size:${z.page};margin:${z.margin}}#printArea .g{grid-template-columns:repeat(${z.cols},1fr);gap:${z.each?0:'4mm'}}#printArea .l{${z.each?`width:${z.w};height:${z.h};border:0;padding:1.5mm 2mm;break-after:page;display:flex;flex-direction:column;justify-content:center;overflow:hidden`:''}}#printArea .l b{font-size:${z.font}}`;
+  $('printArea').innerHTML=`<style>${css}</style><div class="g">`+codes.map(c=>`<div class="l"><b>${esc(c)}</b>${barcodeSvg(c,z.each?40:60)}</div>`).join('')+'</div>';
+  setTimeout(()=>print(),150);
 };
 
 /* ---------- products ---------- */
