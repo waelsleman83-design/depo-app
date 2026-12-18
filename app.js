@@ -342,7 +342,7 @@ addEventListener('online',()=>{if(sb)loadAll().then(()=>$('status').textContent=
 
 $('loginForm').onsubmit=async e=>{
   e.preventDefault();$('lMsg').textContent='';
-  const {error}=await client.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
+  const {error}=await client.auth.signInWithPassword({email:$('lEmail').value.trim().toLowerCase(),password:$('lPass').value});
   if(error){$('lMsg').textContent='الإيميل أو كلمة السر غلط';return}
   $('lPass').value='';startSync();
 };
