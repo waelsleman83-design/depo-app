@@ -11,6 +11,11 @@ create table if not exists public.docs (
 
 alter table public.docs enable row level security;
 
+-- السماح للموظفين المسجلين باستعمال الجدول (ضروري إذا ما انعلّم Grant API access)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+revoke all on public.docs from anon;
+
 -- فقط الموظفين المسجلين (اللي إنت بتضيفهم) بيقدروا يقرأوا ويكتبوا
 drop policy if exists "staff read" on public.docs;
 drop policy if exists "staff write" on public.docs;
