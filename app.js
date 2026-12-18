@@ -343,7 +343,7 @@ addEventListener('online',()=>{if(sb)loadAll().then(()=>$('status').textContent=
 $('loginForm').onsubmit=async e=>{
   e.preventDefault();$('lMsg').textContent='';
   const {error}=await client.auth.signInWithPassword({email:$('lEmail').value.trim().toLowerCase(),password:$('lPass').value});
-  if(error){$('lMsg').textContent='الإيميل أو كلمة السر غلط';return}
+  if(error){const m=String(error.message||error);$('lMsg').textContent=(/invalid login|credentials/i.test(m)?'الإيميل أو كلمة السر غلط':/api key|apikey|jwt|401/i.test(m)?'مفتاح قاعدة البيانات مش مطابق للمشروع':/fetch|network/i.test(m)?'ما في اتصال بقاعدة البيانات':'خطأ')+' ('+m+')';return}
   $('lPass').value='';startSync();
 };
 $('logoutBtn').onclick=async()=>{
