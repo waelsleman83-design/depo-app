@@ -2,5 +2,5 @@
 // المفتاح العام مسموح يكون ظاهر؛ الحماية من تسجيل الدخول وقواعد الجدول.
 window.WMS_CONFIG = {
   supabaseUrl: "https://qxpszfevgtneyxbvysgt.supabase.co",
-  supabaseKey: "sb_publishable_1_h7rJo3dpEPjeAFwjJlCA_Hk-MMmy7"
+  supabaseKey: "sb_publishable_mJa73eeoP_Mrwcm-hF8ttg__kaCLTk5"
 };
