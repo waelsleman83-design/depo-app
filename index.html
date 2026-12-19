@@ -142,6 +142,20 @@
     <label style="flex:0 1 220px">Durum<select id="oFilter"><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label>
   </div>
   <div id="oList"></div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin-top:0">Excel'den şube siparişi aktar</h3>
+    <label>Eksik listesi (.xlsx, .xls, .xlsb)<input type="file" id="xFile" accept=".xlsx,.xls,.xlsb,.xlsm"></label>
+    <p class="hint">Sipariş sütununda «2 seri» ya da «10 adet» yazan satırlar alınır. Seri adedi asorti sütunundan hesaplanır (S2 M2 L2 = 6).</p>
+    <div id="xMap" class="hide">
+      <div class="row" style="margin-top:12px">
+        <label>Sipariş no<input id="xNo" class="code" autocomplete="off"></label>
+        <label>Şube<input id="xBr" autocomplete="off"></label>
+      </div>
+      <div id="xPrev" class="scroll" style="margin-top:12px"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g b" id="xCancel" type="button">Vazgeç</button><button class="b" id="xSave" type="button">Siparişi kaydet</button></div>
+    </div>
+    <div id="xMsg" class="msg"></div>
+  </div>
   <div id="pick" class="card" style="margin-top:20px;display:none"></div>
 </section>
 
@@ -230,7 +244,7 @@
   <h2>Yeni sipariş</h2>
   <div class="row">
     <label>Sipariş no<input id="oNo" class="code" autocomplete="off"></label>
-    <label>Kanal<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>Web mağaza</option><option>Instagram</option><option>Diğer</option></select></label>
+    <label>Kanal<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>Web mağaza</option><option>Instagram</option><option>Şube</option><option>Diğer</option></select></label>
   </div>
   <label style="margin-top:10px">Müşteri (isteğe bağlı)<input id="oCust" autocomplete="off"></label>
   <div class="row" style="margin-top:10px">

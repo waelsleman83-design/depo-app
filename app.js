@@ -278,7 +278,7 @@ function renderPick(){
   `<label style="margin-top:10px">Raftan aldığınız her ürünü okutun<span class="scanrow"><input id="pkScan" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="pkScan" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label><div id="pkMsg" class="msg"></div>`+
   `<p><b>${got}</b> / <b>${total}</b> adet · rota raf sırasına göre</p>`+
   '<table class="stack"><thead><tr><th>Raf</th><th>Ürün</th><th>Barkod</th><th>Adet</th><th>Alınan</th></tr></thead><tbody>'+
-  (()=>{const left={...pk};return rows.map(r=>{const t=Math.min(left[r.barcode]||0,r.qty);left[r.barcode]=(left[r.barcode]||0)-t;return `<tr class="${t>=r.qty?'done':''}"><td><span class="shelf">${esc(r.shelf)}</span></td><td>${esc(pname(r.barcode))}</td><td class="code">${esc(r.barcode)}</td><td><b>${r.qty}</b></td><td>${t}/${r.qty}</td></tr>`}).join('')})()+'</tbody></table>'+
+  (()=>{const left={...pk};return rows.map(r=>{const t=Math.min(left[r.barcode]||0,r.qty);left[r.barcode]=(left[r.barcode]||0)-t;return `<tr class="${t>=r.qty?'done':''}"><td><span class="shelf">${esc(r.shelf)}</span></td><td>${esc(pname(r.barcode))}${(o.items.find(i=>i.barcode===r.barcode)||{}).note?'<br><span class="hint">'+esc(o.items.find(i=>i.barcode===r.barcode).note)+'</span>':''}</td><td class="code">${esc(r.barcode)}</td><td><b>${r.qty}</b></td><td>${t}/${r.qty}</td></tr>`}).join('')})()+'</tbody></table>'+
   (short.length?`<div class="msg err">Stokta eksik: ${short.map(s=>esc(pname(s.barcode))+' ×'+s.qty).join(', ')}</div>`:'')+
   `<div class="row" style="justify-content:space-between;margin-top:14px"><button class="x" id="pkDel">Siparişi sil</button><span class="row"><button class="g b" id="pkReset">Okutmaları sıfırla</button><button class="b" id="pkDone" ${short.length?'disabled':''}>Hazırlandı — stoktan düş</button></span></div>`;
   $('pkClose').onclick=()=>{pickNo=null;renderPick()};
@@ -319,6 +319,75 @@ const cellStr=v=>v==null?'':v instanceof Date?ymd(v):typeof v==='number'?String(
 const fold=s=>String(s??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
 const colOf=(row,re)=>row.findIndex(c=>re.test(fold(c)));
 const pause=()=>new Promise(r=>setTimeout(r,0));
+
+/* ---------- branch shortage list → order ("2 seri" × asorti) ---------- */
+// "S2 M2 L2"=6, "STD 20"=20, "STD-10"=10, "S/M-1 M/L-2 L/XL-1"=4, "36-2 38-2"=4; plain "STD" → 0 (ask)
+const perSeri=a=>{let n=0;String(a||'').replace(/(\d{2}|[a-zçğıöşü\/]+)\s*[-:x]?\s*(\d{1,3})(?!\d)/gi,(m,z,c)=>{n+=+c;return m});return n};
+const ORD_RE=/^(\d+)\s*(seri|adet|ad|pcs)?\.?$/i;
+let xo=null;
+$('xFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const m=$('xMsg');m.className='msg';m.textContent='Dosya okunuyor…';await pause();
+  try{
+    const wb=await readBook(f);let best=null;
+    for(const n of wb.SheetNames){
+      const R=sheetRows(wb.Sheets[n]);if(!R.length)continue;
+      const W=Math.max(...R.slice(0,60).map(r=>r.length));
+      const score=i=>R.filter(r=>/^[A-Z0-9ÇĞİÖŞÜ][A-Z0-9ÇĞİÖŞÜ-]{7,15}$/.test(cellStr(r[i]))&&/\d/.test(cellStr(r[i]))).length;
+      let code=-1,cs=0;for(let i=0;i<W;i++){const v=score(i);if(v>cs){cs=v;code=i}}
+      if(code<0)continue;
+      let ord=-1,os=0;for(let i=0;i<W;i++){if(i===code)continue;const v=R.filter(r=>{const t=cellStr(r[i]);return /[a-z]/i.test(t)&&ORD_RE.test(t)}).length;if(v>os){os=v;ord=i}}
+      if(!best||cs>best.cs)best={R,code,ord,cs,sheet:n};
+    }
+    if(!best||best.ord<0){m.className='msg err';m.textContent='Dosyada ürün kodu ve «seri / adet» sütunu bulunamadı';return}
+    const{R,code,ord}=best;
+    // asorti: the column (other than code/order) whose cells give a size count most often
+    const W=Math.max(...R.slice(0,60).map(r=>r.length));let aso=-1,as=0;
+    for(let i=0;i<W;i++){if(i===code||i===ord)continue;const v=R.filter(r=>{const t=cellStr(r[i]),c=cellStr(r[code]);return t.length<=30&&/[a-z]/i.test(t)&&!(c&&t.includes(c))&&(perSeri(t)>0||/^std$/i.test(t))}).length;if(v>as){as=v;aso=i}}
+    const br=cellStr(R.slice(0,3).flat().find(c=>{const t=cellStr(c);return t&&!/^\d+$/.test(t)&&t.length<40})||'');
+    const lines=[];
+    for(const r of R){
+      const c=cellStr(r[code]),o=cellStr(r[ord]),mm=o.match(ORD_RE);
+      if(!/^[A-Z0-9ÇĞİÖŞÜ][A-Z0-9ÇĞİÖŞÜ-]{7,15}$/.test(c)||!mm||!(+mm[1]>0))continue;
+      const seri=!/^(adet|ad|pcs)$/i.test(mm[2]||'');
+      const ps=seri?perSeri(aso>=0?r[aso]:''):1;
+      lines.push({code:c,variant:cellStr(r[code+1]),name:cellStr(r[code+2]),order:o,n:+mm[1],seri,aso:aso>=0?cellStr(r[aso]):'',ps});
+    }
+    if(!lines.length){m.className='msg err';m.textContent='Siparişli satır bulunamadı';return}
+    xo={file:f.name,lines};
+    const d=new Date();$('xBr').value=br;
+    $('xNo').value=(br?fold(br).toUpperCase().replace(/[^A-Z0-9]+/g,''):'SUBE')+'-'+ymd(d).replace(/-/g,'');
+    m.textContent='';$('xMap').classList.remove('hide');renderX();
+  }catch(err){m.className='msg err';m.textContent='Dosya okunamadı: '+err.message}
+};
+const xQty=l=>l.n*(l.ps||0);
+function renderX(){
+  const L=xo.lines,miss=L.filter(l=>!l.ps).length,tot=L.reduce((a,l)=>a+xQty(l),0);
+  $('xPrev').innerHTML=`<p class="hint" style="margin:0 0 6px">${L.length} satır · ${tot} adet${miss?` · <b style="color:var(--uyari)">${miss} satırda seri adedi bilinmiyor, yazın</b>`:''}</p><table><thead><tr><th>Ürün</th><th>Renk</th><th>Sipariş</th><th>Asorti</th><th>Seri adedi</th><th>Adet</th><th>Stok</th></tr></thead><tbody>`+
+  L.map((l,i)=>{const av=stockOf(l.code).reduce((a,s)=>a+s.qty,0),q=xQty(l);return `<tr><td><span class="code">${esc(l.code)}</span><br><span class="hint">${esc(l.name)}</span></td><td>${esc(l.variant)}</td><td>${esc(l.order)}</td><td>${esc(l.aso)}</td><td>${l.seri?`<input data-ps="${i}" type="number" min="0" value="${l.ps||''}" style="width:72px;min-height:36px${l.ps?'':';outline:2px solid var(--uyari)'}">`:'—'}</td><td><b>${q||'?'}</b></td><td style="${av<q?'color:var(--uyari);font-weight:700':''}">${av}</td></tr>`}).join('')+'</tbody></table>';
+  $('xSave').disabled=!!miss;
+}
+$('xPrev').oninput=e=>{const i=e.target.dataset.ps;if(i==null)return;xo.lines[i].ps=Math.max(0,parseInt(e.target.value)||0);
+  const tr=e.target.closest('tr');tr.children[5].innerHTML='<b>'+(xQty(xo.lines[i])||'?')+'</b>';e.target.style.outline=xo.lines[i].ps?'':'2px solid var(--uyari)';
+  const miss=xo.lines.filter(l=>!l.ps).length;$('xSave').disabled=!!miss;};
+$('xPrev').addEventListener('change',()=>{if(xo)renderX()});
+$('xCancel').onclick=()=>{xo=null;$('xMap').classList.add('hide');$('xMsg').textContent=''};
+$('xSave').onclick=async()=>{
+  const m=$('xMsg'),no=$('xNo').value.trim();
+  if(!no){m.className='msg err';m.textContent='Sipariş numarasını yazın';return}
+  if(S.orders.has(key(no))){m.className='msg err';m.textContent='Bu numarayla bir sipariş zaten var';return}
+  // one line per product (stock is per product code); colours go into the note
+  const by=new Map;
+  for(const l of xo.lines){const q=xQty(l);if(!q)continue;const it=by.get(l.code);const nt=(l.variant?l.variant+' ':'')+l.order;
+    if(it){it.qty+=q;it.note+=' · '+nt}else by.set(l.code,{barcode:l.code,qty:q,note:nt,name:l.name})}
+  const items=[...by.values()];
+  const fresh=items.filter(i=>!S.products.has(key(i.barcode))).map(i=>[key(i.barcode),{barcode:i.barcode,code:i.barcode,name:i.name,variant:'',src:'siparis'}]);
+  $('xSave').disabled=true;
+  try{if(fresh.length)await putMany('products',fresh)}catch(err){m.className='msg err';m.textContent='Ürünler kaydedilemedi: '+err.message;$('xSave').disabled=false;return}
+  put('orders',key(no),{no,channel:'Şube',customer:$('xBr').value.trim(),file:xo.file,items:items.map(({barcode,qty,note})=>({barcode,qty,note})),status:'new',created:Date.now(),picked:{}});
+  xo=null;$('xMap').classList.add('hide');m.className='msg';m.textContent='Sipariş kaydedildi: '+items.length+' ürün, '+items.reduce((a,i)=>a+i.qty,0)+' adet';
+  openPick(no);
+};
 
 /* ---------- dashboard → products ---------- */
 $('dFile').onchange=async e=>{
