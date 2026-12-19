@@ -295,6 +295,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if
 $('scanClose').onclick=stopScan;
 $('scanDlg').addEventListener('cancel',e=>{e.preventDefault();stopScan()});
 
+/* ---------- day / night (HADİSE v2) ---------- */
+function setTema(t){document.documentElement.dataset.tema=t;$('themeColor')?.setAttribute('content',t==='koyu'?'#08090b':'#e2e5e1');try{localStorage.setItem('wms-tema',t)}catch(e){}}
+setTema(document.documentElement.dataset.tema||'acik');
+$('temaBtn').onclick=()=>setTema(document.documentElement.dataset.tema==='koyu'?'acik':'koyu');
+
 /* ---------- install ---------- */
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 let deferred=null;
