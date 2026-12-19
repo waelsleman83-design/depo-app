@@ -16,11 +16,12 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="spl-kart"><div class="spl-logo">DEPO</div><div class="spl-alt">HADİSE · depo yönetimi</div><div class="spl-bar"><i></i></div></div></div>
 <header id="kenar">
   <div class="logo">DEPO<small>HADİSE · depo yönetimi</small></div>
   <nav role="tablist" id="nav" class="hide" aria-label="Bölümler">
     <small class="navbas">Depo</small>
-    <button data-t="home" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.2 8 2.3l6 4.9V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM6.3 14V9.5h3.4V14"/></svg><span>Ana sayfa</span></button><button data-t="receive"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 8 2l5.5 3v6L8 14l-5.5-3zM2.5 5 8 8l5.5-3M8 8v6"/></svg><span>Mal kabul</span></button><button data-t="orders"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-2-1.3L8 14l-2-1.3L4 14zM6 5.5h4M6 8h4"/></svg><span>Siparişler</span></button><button data-t="find"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span>Ara</span></button><button data-t="shelves"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12M13.5 2v12M2.5 5.5h11M2.5 10h11M5 3.5h2M9 8h2.5M5 12.5h3"/></svg><span>Raflar</span></button><button data-t="products"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h1.2M5 3.5h9M2 8h1.2M5 8h9M2 12.5h1.2M5 12.5h9"/></svg><span>Ürünler</span></button>
+    <button data-t="home" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.2 8 2.3l6 4.9V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM6.3 14V9.5h3.4V14"/></svg><span>Ana sayfa</span></button><button data-t="receive"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 8 2l5.5 3v6L8 14l-5.5-3zM2.5 5 8 8l5.5-3M8 8v6"/></svg><span>Mal kabul</span></button><button data-t="orders"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-2-1.3L8 14l-2-1.3L4 14zM6 5.5h4M6 8h4"/></svg><span>Siparişler</span></button><button data-t="invoices"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12H4zM6 5h4M6 7.5h4M6 10h2.5"/><path d="M9.5 12.5l1 1 2-2.5"/></svg><span>Faturalar</span></button><button data-t="find"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span>Ara</span></button><button data-t="shelves"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12M13.5 2v12M2.5 5.5h11M2.5 10h11M5 3.5h2M9 8h2.5M5 12.5h3"/></svg><span>Raflar</span></button><button data-t="products"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h1.2M5 3.5h9M2 8h1.2M5 8h9M2 12.5h1.2M5 12.5h9"/></svg><span>Ürünler</span></button>
   </nav>
   <div class="kenar-ozet">
     <p id="status">Yükleniyor…</p>
@@ -99,6 +100,16 @@
   <div id="pick" class="card" style="margin-top:20px;display:none"></div>
 </section>
 
+<section id="invoices">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h2 style="margin:0">Faturalar</h2>
+    <button class="b" id="iImport" type="button">+ Excel'den fatura yükle</button>
+  </div>
+  <p class="hint">Alış faturasını Excel olarak yükleyin, sonra ürünleri raflara okutarak yerleştirin. Yerleştirilen her ürün stoğa eklenir.</p>
+  <div id="iList"></div>
+  <div id="iPlace" class="card" style="margin-top:16px;display:none"></div>
+</section>
+
 <section id="find">
   <h2>Bu ürün nerede?</h2>
   <label>Barkod okutun ya da ürün adı / raf kodu yazın<span class="scanrow"><input id="fQ" class="big" autocomplete="off"><button type="button" class="cam" data-scan="fQ" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
@@ -159,10 +170,12 @@
   <div class="card">
     <div class="row">
       <label>Barkod<span class="scanrow"><input id="pCode" class="code" autocomplete="off"><button type="button" class="cam" data-scan="pCode" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+      <label>Ürün kodu<input id="pKod" class="code" autocomplete="off"></label>
       <label>Ad<input id="pName" autocomplete="off"></label>
       <label>Beden / renk<input id="pVar" autocomplete="off"></label>
       <button class="b" id="pAdd">Kaydet</button>
     </div>
+    <div class="row" style="margin-top:12px"><button class="b" id="pImport" type="button">Excel'den ürün / kod yükle (dashboard)</button></div>
     <p class="hint">Ürünü önceden tanımlamak gerekmez. Yeni bir barkod okutulunca otomatik eklenir, adını sonra verebilirsiniz.</p>
   </div>
   <label style="margin:16px 0">Ara<input id="pQ" autocomplete="off"></label>
@@ -193,6 +206,31 @@
   </div>
 </dialog>
 
+<dialog id="impDlg">
+  <h2 id="impTitle" style="margin-top:0">Excel yükle</h2>
+  <label>Dosya (.xlsx, .xlsb, .xls, .csv)<input id="impFile" type="file" accept=".xlsx,.xlsb,.xlsm,.xls,.csv"></label>
+  <div id="impBody" class="hide">
+    <div class="row" style="margin-top:10px">
+      <label>Sayfa<select id="impSheet"></select></label>
+      <label style="flex:0 1 140px">Başlık satırı<input id="impHead" type="number" min="1" value="1"></label>
+    </div>
+    <div id="impInv" class="row hide" style="margin-top:10px">
+      <label>Fatura no<input id="impNo" class="code" autocomplete="off"></label>
+      <label>Tedarikçi<input id="impSup" autocomplete="off"></label>
+      <label style="flex:0 1 170px">Tarih<input id="impDate" type="date"></label>
+    </div>
+    <h3>Sütunları eşleştirin</h3>
+    <div id="impMap" class="row"></div>
+    <h3>Önizleme</h3>
+    <div id="impPrev" class="scroll"></div>
+  </div>
+  <div id="impMsg" class="msg err"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button class="g b" id="impCancel" type="button">İptal</button>
+    <button class="b" id="impGo" type="button" disabled>Yükle</button>
+  </div>
+</dialog>
+
 <dialog id="scanDlg">
   <div id="reader"></div>
   <p id="scanMsg" class="hint" style="text-align:center">Kamerayı barkoda tutun</p>
@@ -205,6 +243,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/JsBarcode.all.min.js"></script>
 <script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
