@@ -5,7 +5,7 @@ const key=s=>String(s).replace(/[^A-Za-z0-9_-]/g,c=>'~'+c.charCodeAt(0).toString
 const norm=s=>String(s||'').trim().toUpperCase();
 const FINE=matchMedia('(pointer:fine)').matches;
 const foc=el=>{if(el&&FINE)el.focus()};
-const S={shelves:new Map,products:new Map,stock:new Map,orders:new Map};
+const S={shelves:new Map,products:new Map,stock:new Map,orders:new Map,invoices:new Map};
 let sb=null,ready=false;
 
 /* ---------- storage: shared db, else this browser ---------- */
@@ -20,13 +20,42 @@ function del(col,id){
   S[col].delete(id);render();lsSave();
   if(sb)sb.from('docs').delete().eq('col',col).eq('id',id).then(({error})=>{if(error)flash('Silinemedi: '+error.message,true)});
 }
+// many rows at once (imports): one render, server writes in blocks of 500
+async function putMany(col,entries,prog){
+  for(const[id,val]of entries)S[col].set(id,val);
+  lsSave();render();
+  if(!sb)return;
+  const now=new Date().toISOString();
+  for(let i=0;i<entries.length;i+=500){
+    const {error}=await sb.from('docs').upsert(entries.slice(i,i+500).map(([id,data])=>({col,id,data,updated_at:now})));
+    if(error)throw error;
+    prog?.(Math.min(i+500,entries.length),entries.length);
+  }
+}
 let flashEl=null;
 function flash(t,err){const el=flashEl||$('rMsg');el.textContent=t;el.className='msg'+(err?' err':'')}
 
 /* ---------- helpers ---------- */
 const stockOf=bc=>[...S.stock.values()].filter(s=>s.barcode===bc&&s.qty>0).sort((a,b)=>b.qty-a.qty);
 const onShelf=sh=>[...S.stock.values()].filter(s=>s.shelf===sh&&s.qty>0);
-const pname=bc=>{const p=S.products.get(key(bc));return p?(p.name||'Adsız')+(p.variant?' · '+p.variant:''):'Tanımsız ürün'};
+const pname=bc=>{const p=S.products.get(key(bc));if(!p)return 'Tanımsız ürün';return([p.code&&p.code!==p.barcode?p.code:'',p.name].filter(Boolean).join(' ')||'Adsız')+(p.brand?' · '+p.brand:'')+(p.variant?' · '+p.variant:'')};
+/* product code → barcodes (code 0205 = 205; rebuilt after every change) */
+const nk=s=>{s=String(s??'').trim().toUpperCase();return /^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):s};
+let cidx=null;
+function codeIdx(){if(cidx)return cidx;cidx=new Map;for(const p of S.products.values()){if(!p.code)continue;const k=nk(p.code);if(!cidx.has(k))cidx.set(k,[]);cidx.get(k).push(p.barcode)}return cidx}
+// what the user scanned or typed: a barcode, or a product code → list of barcodes
+function resolve(input){
+  const t=String(input||'').trim();if(!t)return[];
+  if(S.products.has(key(t)))return[t];
+  const u=t.toUpperCase();if(S.products.has(key(u)))return[u];
+  return[...new Set(codeIdx().get(nk(t))||[])];
+}
+// one code, several products (same code, other brand) → let the user pick
+function choose(el,list,cb){
+  el.className='msg';
+  el.innerHTML='Bu kod birden fazla üründe var. Hangisi?<br>'+list.slice(0,12).map(bc=>`<button type="button" class="g b" style="min-height:36px;padding:4px 12px;margin:6px 6px 0 0" data-ch="${esc(bc)}">${esc(pname(bc))}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('[data-ch]');if(!b)return;el.onclick=null;cb(b.dataset.ch)};
+}
 function addStock(shelf,bc,n){
   const id=key(shelf+'|'+bc),cur=S.stock.get(id);
   const q=Math.max(0,(cur?.qty||0)+n);
@@ -67,13 +96,19 @@ $('rProd').addEventListener('keydown',e=>{
   if(S.shelves.has(key(norm(bc)))){$('rShelf').value=norm(bc);$('rProd').value='';$('rShelf').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return}
   if(!curShelf){flash('Önce rafı okutun',true);foc($('rShelf'));return}
   const n=Math.max(1,parseInt($('rQty').value)||1);
+  const list=resolve(bc);
+  if(list.length>1){$('rProd').value='';choose($('rMsg'),list,b=>receiveOne(b,n));return}
+  receiveOne(list[0]||bc,n);
+});
+function receiveOne(bc,n){
+  flashEl=$('rMsg');
   ensureProduct(bc);addStock(curShelf,bc,n);
   log.unshift({shelf:curShelf,bc,n,t:new Date()});log.length=Math.min(log.length,30);
   flash('+'+n+' · '+pname(bc)+' → '+curShelf);
   $('rProd').value='';$('rQty').value=1;foc($('rProd'));
   $('rShelfName').innerHTML='Seçili raf: <span class="shelf">'+esc(curShelf)+'</span> · '+onShelf(curShelf).reduce((a,s)=>a+s.qty,0)+' adet';
   renderLog();
-});
+}
 function renderLog(){
   $('rLog').innerHTML=log.length?'<table class="stack"><thead><tr><th>Saat</th><th>Ürün</th><th>Raf</th><th>Adet</th><th></th></tr></thead><tbody>'+
   log.map((l,i)=>`<tr><td>${l.t.toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(pname(l.bc))}<br><span class="hint code">${esc(l.bc)}</span></td><td><span class="shelf">${esc(l.shelf)}</span></td><td>+${l.n}</td><td><button class="x" data-undo="${i}">Geri al</button></td></tr>`).join('')+'</tbody></table>':'Henüz bir şey yok';
@@ -149,18 +184,23 @@ $('sPrint').onclick=()=>{
 /* ---------- products ---------- */
 $('pAdd').onclick=()=>{
   const bc=$('pCode').value.trim();if(!bc)return;
-  put('products',key(bc),{barcode:bc,name:$('pName').value.trim(),variant:$('pVar').value.trim()});
-  ['pCode','pName','pVar'].forEach(i=>$(i).value='');foc($('pCode'));
+  const old=S.products.get(key(bc))||{};
+  put('products',key(bc),{...old,barcode:bc,code:$('pKod').value.trim(),name:$('pName').value.trim(),variant:$('pVar').value.trim()});
+  ['pCode','pKod','pName','pVar'].forEach(i=>$(i).value='');foc($('pCode'));
 };
-$('pCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const p=S.products.get(key($('pCode').value.trim()));if(p){$('pName').value=p.name;$('pVar').value=p.variant}foc($('pName'))}});
+$('pCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const l=resolve($('pCode').value);const p=l.length===1&&S.products.get(key(l[0]));if(p){$('pCode').value=p.barcode;$('pKod').value=p.code||'';$('pName').value=p.name||'';$('pVar').value=p.variant||''}foc($('pName'))}});
 function renderProducts(){
-  const q=$('pQ').value.trim().toLowerCase();
-  const list=[...S.products.values()].filter(p=>(p.barcode+' '+p.name+' '+p.variant).toLowerCase().includes(q)).sort((a,b)=>(a.name||'\uffff').localeCompare(b.name||'\uffff','tr'));
-  $('pList').innerHTML=list.length?'<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Stok</th><th>Raflar</th><th></th></tr></thead><tbody>'+
-  list.slice(0,400).map(p=>{const st=stockOf(p.barcode);return `<tr><td>${esc(p.name||'Adsız')}${p.variant?' · '+esc(p.variant):''}</td><td class="code">${esc(p.barcode)}</td><td><b>${st.reduce((a,s)=>a+s.qty,0)}</b></td><td>${st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join(' ')}</td><td><button class="x" data-edit="${esc(p.barcode)}" style="color:inherit">Düzenle</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">Ürün yok.</p>';
+  const q=$('pQ').value.trim().toLocaleLowerCase('tr');
+  let list=[...S.products.values()];
+  if(q)list=list.filter(p=>ptext(p).includes(q));
+  const tot=list.length;
+  list=list.sort((a,b)=>(a.name||'\uffff').localeCompare(b.name||'\uffff','tr')).slice(0,400);
+  $('pList').innerHTML=list.length?'<p class="hint">'+tot+' ürün'+(tot>400?' · ilk 400 gösteriliyor, aramayı daraltın':'')+'</p><table class="stack"><thead><tr><th>Ürün</th><th>Kod</th><th>Barkod</th><th>Stok</th><th>Raflar</th><th></th></tr></thead><tbody>'+
+  list.map(p=>{const st=stockOf(p.barcode);return `<tr><td>${esc(p.name||'Adsız')}${p.brand?' · '+esc(p.brand):''}${p.variant?' · '+esc(p.variant):''}</td><td class="code">${esc(p.code||'')}</td><td class="code">${esc(p.barcode)}</td><td><b>${st.reduce((a,s)=>a+s.qty,0)}</b></td><td>${st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join(' ')}</td><td><button class="x" data-edit="${esc(p.barcode)}" style="color:inherit">Düzenle</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">Ürün yok.</p>';
 }
 $('pQ').oninput=renderProducts;
-$('pList').onclick=e=>{const bc=e.target.dataset.edit;if(bc==null)return;const p=S.products.get(key(bc));$('pCode').value=p.barcode;$('pName').value=p.name;$('pVar').value=p.variant;foc($('pName'));scrollTo({top:0,behavior:'smooth'})};
+const ptext=p=>(p.barcode+' '+(p.code||'')+' '+(p.name||'')+' '+(p.variant||'')+' '+(p.brand||'')).toLocaleLowerCase('tr');
+$('pList').onclick=e=>{const bc=e.target.dataset.edit;if(bc==null)return;const p=S.products.get(key(bc));$('pCode').value=p.barcode;$('pKod').value=p.code||'';$('pName').value=p.name||'';$('pVar').value=p.variant||'';foc($('pName'));scrollTo({top:0,behavior:'smooth'})};
 
 /* ---------- find ---------- */
 function renderFind(){
@@ -170,8 +210,8 @@ function renderFind(){
     const st=onShelf(Q);
     $('fRes').innerHTML=`<div class="card"><h3 style="margin-top:0">Raf içeriği <span class="shelf">${esc(Q)}</span></h3>`+(st.length?'<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Adet</th></tr></thead><tbody>'+st.map(s=>`<tr><td>${esc(pname(s.barcode))}</td><td class="code">${esc(s.barcode)}</td><td><b>${s.qty}</b></td></tr>`).join('')+'</tbody></table>':'<p class="hint">Raf boş</p>')+'</div>';return;
   }
-  const lq=q.toLowerCase();
-  const ps=[...S.products.values()].filter(p=>p.barcode===q||(p.name+' '+p.variant+' '+p.barcode).toLowerCase().includes(lq)).slice(0,30);
+  const lq=q.toLocaleLowerCase('tr'),exact=new Set(resolve(q));
+  const ps=[...exact].map(b=>S.products.get(key(b))).filter(Boolean).concat([...S.products.values()].filter(p=>!exact.has(p.barcode)&&ptext(p).includes(lq))).slice(0,30);
   $('fRes').innerHTML=ps.length?ps.map(p=>{const st=stockOf(p.barcode);return `<div class="card" style="margin-bottom:10px"><b>${esc(pname(p.barcode))}</b> <span class="hint code">${esc(p.barcode)}</span><div style="margin-top:6px">${st.length?st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join('&nbsp; '):'<span class="msg err">Stok yok</span>'}</div></div>`}).join(''):'<p class="hint">Sonuç bulunamadı</p>';
 }
 $('fQ').oninput=renderFind;
@@ -182,9 +222,11 @@ let lines=[];
 $('newOrderBtn').onclick=()=>{lines=[];$('oNo').value='';$('oCust').value='';$('oMsg').textContent='';renderLines();$('dlg').showModal();foc($('oNo'))};
 $('oCancel').onclick=()=>$('dlg').close();
 function addLine(){
-  const bc=$('oProd').value.trim();if(!bc)return;const n=Math.max(1,parseInt($('oQty').value)||1);
-  const l=lines.find(x=>x.barcode===bc);l?l.qty+=n:lines.push({barcode:bc,qty:n});
-  $('oProd').value='';$('oQty').value=1;foc($('oProd'));renderLines();
+  const raw=$('oProd').value.trim();if(!raw)return;const n=Math.max(1,parseInt($('oQty').value)||1);
+  const go=bc=>{const l=lines.find(x=>x.barcode===bc);l?l.qty+=n:lines.push({barcode:bc,qty:n});$('oMsg').className='msg err';$('oMsg').textContent='';$('oQty').value=1;foc($('oProd'));renderLines()};
+  const list=resolve(raw);$('oProd').value='';
+  if(list.length>1){choose($('oMsg'),list,go);return}
+  go(list[0]||raw);
 }
 $('oAddLine').onclick=addLine;
 $('oProd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addLine()}});
@@ -249,7 +291,8 @@ function renderPick(){
   };
   $('pkScan').addEventListener('keydown',e=>{
     if(e.key!=='Enter')return;e.preventDefault();
-    const bc=$('pkScan').value.trim();$('pkScan').value='';if(!bc)return;
+    const raw=$('pkScan').value.trim();$('pkScan').value='';if(!raw)return;
+    const bc=o.items.some(i=>i.barcode===raw)?raw:(resolve(raw).find(b=>o.items.some(i=>i.barcode===b))||raw);
     const need=o.items.find(i=>i.barcode===bc);const m=$('pkMsg');
     if(!need){m.textContent='⚠ Bu ürün siparişte yok!';m.className='msg err';return}
     if((pk[bc]||0)>=need.qty){m.textContent='Bu üründen tüm adet alındı';m.className='msg err';return}
@@ -258,17 +301,235 @@ function renderPick(){
   });
 }
 
+/* ---------- Excel (SheetJS loads only when a file is picked) ---------- */
+let xlsxP=null;
+function loadXlsx(){
+  return xlsxP||(xlsxP=new Promise((ok,no)=>{
+    if(window.XLSX)return ok(window.XLSX);
+    const s=document.createElement('script');s.src='vendor/xlsx.full.min.js';
+    s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlsxP=null;no(new Error('Excel okuyucu yüklenemedi'))};
+    document.head.appendChild(s);
+  }));
+}
+async function readBook(file){const X=await loadXlsx();return X.read(await file.arrayBuffer(),{type:'array',cellDates:true})}
+const sheetRows=ws=>window.XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const cellStr=v=>v==null?'':v instanceof Date?ymd(v):typeof v==='number'?String(v):String(v).trim();
+// Turkish-safe compare: "Ürün Cinsi" → "urun cinsi"
+const fold=s=>String(s??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
+const colOf=(row,re)=>row.findIndex(c=>re.test(fold(c)));
+const pause=()=>new Promise(r=>setTimeout(r,0));
+
+/* ---------- dashboard → products ---------- */
+$('dFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const m=$('dMsg');m.className='msg';m.textContent='Dosya okunuyor…';await pause();
+  try{
+    const wb=await readBook(f);
+    const sheet=re=>{const n=wb.SheetNames.find(n=>re.test(fold(n)));return n?sheetRows(wb.Sheets[n]):null};
+    const found=new Map; // barcode → product
+    // 1) kod sözlüğü: Model = barcode, "Stok Adı" = "<kod> <ad>"
+    const sz=sheet(/sozlug/);let nSz=0;
+    if(sz){
+      const h=sz.findIndex(r=>r.some(c=>fold(c)==='model'));
+      if(h>=0){
+        const H=sz[h],iM=colOf(H,/^model/),iS=colOf(H,/^stok/),iSe=colOf(H,/^sezon/),iMa=colOf(H,/^marka/),iC=colOf(H,/cinsi/),iG=colOf(H,/grubu/);
+        for(const r of sz.slice(h+1)){
+          const bc=cellStr(r[iM]);if(!bc||/^adi$/i.test(cellStr(r[iS])))continue;
+          const ad=cellStr(r[iS]),mm=ad.match(/^(\S*\d\S*)\s+(.+)$/);
+          found.set(bc,{barcode:bc,code:mm?mm[1]:'',name:mm?mm[2]:ad,variant:'',brand:cellStr(r[iMa]),season:iSe>=0?cellStr(r[iSe]):'',kind:iC>=0?cellStr(r[iC]):'',group:iG>=0?cellStr(r[iG]):'',src:'dashboard'});
+          nSz++;
+        }
+      }
+    }
+    // 2) Toplam: codes the dictionary does not have yet (barcode = the code itself)
+    const tp=sheet(/^toplam$/);let nTp=0;
+    if(tp&&tp.length){
+      const h=Math.max(0,tp.findIndex(r=>r.some(c=>fold(c)==='kod')));
+      const H=tp[h],iK=colOf(H,/^kod$/),iF=colOf(H,/^firma/),iC=colOf(H,/cinsi/);
+      if(iK>=0){
+        const have=new Set([...found.values()].map(p=>nk(p.code)).filter(Boolean));
+        for(const r of tp.slice(h+1)){
+          const kod=cellStr(r[iK]);if(!kod||have.has(nk(kod)))continue;
+          const firma=iF>=0?cellStr(r[iF]):'',old=found.get(kod);
+          if(old){if(firma&&!old.brand.split(' / ').includes(firma))old.brand+=' / '+firma;continue}
+          found.set(kod,{barcode:kod,code:kod,name:iC>=0?cellStr(r[iC]):'',variant:'',brand:firma,src:'dashboard'});nTp++;
+        }
+      }
+    }
+    if(!found.size){m.className='msg err';m.textContent='Bu dosyada «kod sözlüğü» ya da «Toplam» sayfası bulunamadı';return}
+    // merge: names typed in the app win over the file
+    const out=[];let nNew=0;
+    for(const np of found.values()){
+      const id=key(np.barcode),old=S.products.get(id);
+      const val=old?{...old,...np,name:old.name&&old.src!=='dashboard'?old.name:np.name,variant:old.variant||''}:np;
+      if(old&&JSON.stringify(old)===JSON.stringify(val))continue;
+      if(!old)nNew++;out.push([id,val]);
+    }
+    if(!out.length){m.textContent='Değişiklik yok: '+found.size+' ürünün hepsi zaten güncel';return}
+    m.textContent=out.length+' ürün kaydediliyor…';
+    await putMany('products',out,(d,t)=>{m.textContent=d+' / '+t+' ürün kaydedildi…'});
+    m.textContent=`Tamam: ${nNew} yeni, ${out.length-nNew} güncellenen ürün (sözlükten ${nSz}, Toplam'dan sözlükte olmayan ${nTp} kod). Toplam ${S.products.size} ürün.`;
+  }catch(err){m.className='msg err';m.textContent='Aktarılamadı: '+(err.message||err)}
+};
+
+/* ---------- invoices ---------- */
+const IF=[ // field, label, header pattern (first match wins, each column used once)
+  ['barcode','Barkod',/barkod|barcode|ean|gtin/],
+  ['code','Ürün kodu',/kod|model|code|sku/],
+  ['name','Ürün adı',/urun|aciklama|cins|tanim|isim|^ad|adi$|description|malzeme|mal |hizmet/],
+  ['variant','Renk / beden',/renk|beden|varyant|color|size/],
+  ['qty','Adet',/adet|miktar|qty|quantity|sayi/]
+];
+let imp=null; // {rows, hdr, map:{field:col}, file}
+function guessMap(H){
+  const map={},used=new Set;
+  for(const[f,,re]of IF){const i=H.findIndex((c,j)=>!used.has(j)&&cellStr(c)&&re.test(fold(c)));map[f]=i;if(i>=0)used.add(i)}
+  return map;
+}
+$('iFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const m=$('iMsg');m.className='msg';m.textContent='Dosya okunuyor…';await pause();
+  try{
+    const wb=await readBook(f);
+    const rows=sheetRows(wb.Sheets[wb.SheetNames[0]]).filter(r=>r.some(c=>cellStr(c)));
+    if(!rows.length){m.className='msg err';m.textContent='Dosya boş';return}
+    // header = first row (of the top 30) that names quantity and a product column
+    let hdr=0,best=-1;
+    rows.slice(0,30).forEach((r,i)=>{const mp=guessMap(r),sc=Object.values(mp).filter(x=>x>=0).length+(mp.qty>=0?2:0);if(sc>best&&sc>=3){best=sc;hdr=i}});
+    imp={rows,hdr,map:guessMap(rows[hdr]),file:f.name};
+    // invoice no / supplier / date written above the table
+    let no='',sup='',dt='';
+    for(const r of rows.slice(0,hdr))r.forEach((c,i)=>{
+      const t=fold(c),nx=()=>cellStr(r.slice(i+1).find(x=>cellStr(x))||'');
+      if(!no&&/fatura ?(no|numara)|belge ?no|invoice/.test(t))no=nx();
+      else if(!sup&&/tedarikci|satici|firma|unvan/.test(t))sup=nx();
+      else if(!dt&&/tarih|date/.test(t)){const v=r.slice(i+1).find(x=>cellStr(x));dt=v instanceof Date?ymd(v):''}
+    });
+    $('iNo').value=no||f.name.replace(/\.[^.]+$/,'');$('iSup').value=sup;$('iDate').value=dt||ymd(new Date());
+    $('iMap').classList.remove('hide');m.textContent='';renderImp();
+  }catch(err){m.className='msg err';m.textContent='Okunamadı: '+(err.message||err)}
+};
+function impLines(){
+  const{rows,hdr,map}=imp,g=(r,f)=>map[f]>=0?cellStr(r[map[f]]):'';
+  const by=new Map;
+  for(const r of rows.slice(hdr+1)){
+    const q=Math.round(parseFloat(g(r,'qty').replace(/\./g,(x,i,s)=>s.includes(',')?'':x).replace(',','.')));
+    if(!(q>0))continue;
+    let bc=g(r,'barcode');const code=g(r,'code');
+    if(!bc&&!code)continue; // totals, notes
+    if(!bc){
+      let l=resolve(code);
+      const sup=fold($('iSup').value);
+      if(l.length>1&&sup)l=l.filter(b=>{const br=fold(S.products.get(key(b))?.brand);return br&&(sup.includes(br)||br.includes(sup))});
+      bc=l.length===1?l[0]:code;
+    }
+    const o=by.get(bc);
+    if(o)o.qty+=q;else by.set(bc,{barcode:bc,code,name:g(r,'name'),variant:g(r,'variant'),qty:q,placed:0});
+  }
+  return[...by.values()];
+}
+function renderImp(){
+  const H=imp.rows[imp.hdr];
+  $('iCols').innerHTML=IF.map(([f,l])=>`<label style="flex:1 1 140px">${l}<select data-f="${f}"><option value="-1">— yok —</option>${H.map((c,i)=>`<option value="${i}" ${imp.map[f]===i?'selected':''}>${esc(cellStr(c)||'Sütun '+(i+1))}</option>`).join('')}</select></label>`).join('');
+  const L=impLines(),known=L.filter(l=>S.products.has(key(l.barcode))).length;
+  $('iPrev').innerHTML=L.length?`<p class="hint" style="margin:0 0 6px">${L.length} satır · ${L.reduce((a,l)=>a+l.qty,0)} adet · ${known} ürün tanınıyor${L.length-known?', '+(L.length-known)+' yeni ürün eklenecek':''}</p><table><thead><tr><th>Barkod</th><th>Kod</th><th>Ürün</th><th>Adet</th></tr></thead><tbody>`+
+    L.slice(0,8).map(l=>`<tr><td class="code">${esc(l.barcode)}</td><td class="code">${esc(l.code)}</td><td>${esc(S.products.has(key(l.barcode))?pname(l.barcode):[l.name,l.variant].filter(Boolean).join(' · ')||'—')}</td><td>${l.qty}</td></tr>`).join('')+'</tbody></table>'+(L.length>8?`<p class="hint">ve ${L.length-8} satır daha</p>`:'')
+    :'<p class="msg err">Adet ve barkod / kod sütunlarını seçin</p>';
+  $('iSave').disabled=!L.length;
+}
+$('iSup').oninput=()=>{if(imp)renderImp()};
+$('iCols').onchange=e=>{const f=e.target.dataset.f;if(f){imp.map[f]=+e.target.value;renderImp()}};
+$('iCancel').onclick=()=>{imp=null;$('iMap').classList.add('hide');$('iMsg').textContent=''};
+$('iSave').onclick=async()=>{
+  const m=$('iMsg'),no=$('iNo').value.trim();
+  if(!no){m.className='msg err';m.textContent='Fatura numarasını yazın';return}
+  if(S.invoices.has(key(no))){m.className='msg err';m.textContent='Bu numarayla bir fatura zaten var';return}
+  const lines=impLines();if(!lines.length)return;
+  const fresh=lines.filter(l=>!S.products.has(key(l.barcode))).map(l=>[key(l.barcode),{barcode:l.barcode,code:l.code,name:l.name,variant:l.variant,src:'fatura'}]);
+  $('iSave').disabled=true;
+  try{if(fresh.length)await putMany('products',fresh)}catch(err){m.className='msg err';m.textContent='Ürünler kaydedilemedi: '+err.message;$('iSave').disabled=false;return}
+  put('invoices',key(no),{no,supplier:$('iSup').value.trim(),date:$('iDate').value,file:imp.file,lines,status:'open',created:Date.now()});
+  imp=null;$('iMap').classList.add('hide');m.className='msg';m.textContent='Fatura kaydedildi: '+lines.length+' satır'+(fresh.length?', '+fresh.length+' yeni ürün':'');
+  openPut(no);
+};
+const invSum=o=>[o.lines.reduce((a,l)=>a+l.qty,0),o.lines.reduce((a,l)=>a+Math.min(l.placed,l.qty),0)];
+function renderInvoices(){
+  const f=$('iFilter').value;
+  const list=[...S.invoices.values()].filter(o=>f==='all'||(f==='done'?o.status==='done':o.status!=='done')).sort((a,b)=>b.created-a.created);
+  $('iList').innerHTML=list.length?'<table class="stack"><thead><tr><th>Fatura no</th><th>Tedarikçi</th><th>Tarih</th><th>Rafta</th><th>Durum</th><th></th></tr></thead><tbody>'+
+  list.slice(0,300).map(o=>{const[t,p]=invSum(o);return `<tr><td class="code"><b>${esc(o.no)}</b></td><td>${esc(o.supplier||'')}</td><td>${esc(o.date||'')}</td><td>${p} / ${t}</td><td>${o.status==='done'?'<span class="pill ok">Tamamlandı</span>':'<span class="pill new">Rafa konacak</span>'}</td><td><button class="g b" data-inv="${esc(o.no)}">${o.status==='done'?'Görüntüle':'Rafa yerleştir'}</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">Burada fatura yok.</p>';
+}
+$('iFilter').onchange=renderInvoices;
+$('iList').onclick=e=>{const n=e.target.dataset.inv;if(n!=null)openPut(n)};
+
+let putNo=null,puShelfCur='',puLast=null;
+function openPut(no){putNo=no;puLast=null;$('puMsg').textContent='';$('put').classList.remove('hide');renderPut();$('put').scrollIntoView({behavior:'smooth'});setTimeout(()=>foc($(puShelfCur?'puProd':'puShelf')),300)}
+function renderPut(){
+  const o=S.invoices.get(key(putNo||''));
+  if(!o){$('put').classList.add('hide');return}
+  const[t,p]=invSum(o);
+  $('puTitle').innerHTML='Fatura <span class="code">'+esc(o.no)+'</span>'+(o.status==='done'?' <span class="pill ok">Tamamlandı</span>':'');
+  $('puSub').textContent=[o.supplier,o.date,o.file].filter(Boolean).join(' · ');
+  $('puCnt').textContent=p+' / '+t+' adet rafa kondu';
+  const L=[...o.lines].sort((a,b)=>(a.placed>=a.qty)-(b.placed>=b.qty));
+  $('puTable').innerHTML='<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Faturada</th><th>Rafta</th><th>Kalan</th><th></th></tr></thead><tbody>'+
+  L.map(l=>{const k=Math.max(0,l.qty-l.placed);return `<tr class="${k?'':'done'}"><td>${esc(pname(l.barcode))}</td><td class="code">${esc(l.barcode)}</td><td>${l.qty}</td><td>${l.placed}</td><td><b>${k}</b></td><td>${k&&puShelfCur?`<button class="g b" style="min-height:36px;padding:4px 12px" data-all="${esc(l.barcode)}">${k} adedi ${esc(puShelfCur)} rafına koy</button>`:''}</td></tr>`}).join('')+'</tbody></table>';
+}
+function puFlash(t,err){const m=$('puMsg');m.onclick=null;m.className='msg'+(err?' err':'');m.textContent=t}
+$('puShelf').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  const c=norm($('puShelf').value);if(!c)return;
+  if(!S.shelves.has(key(c))){puFlash('Raf '+c+' tanımlı değil. Önce Raflar sekmesinden ekleyin.',true);$('puShelf').select();return}
+  puShelfCur=c;$('puShelf').value=c;puFlash('Raf '+c+' seçildi, şimdi ürünleri okutun');renderPut();foc($('puProd'));
+});
+function place(bc,n){
+  const o=S.invoices.get(key(putNo||''));if(!o)return;
+  const l=o.lines.find(x=>x.barcode===bc);const k=l.qty-l.placed;
+  if(k<=0){puFlash('Bu üründen faturadaki adedin hepsi zaten rafa kondu',true);return}
+  if(n>k){puFlash('Faturada bu üründen sadece '+k+' adet kaldı',true);return}
+  addStock(puShelfCur,bc,n);
+  const lines=o.lines.map(x=>x.barcode===bc?{...x,placed:x.placed+n}:x),done=lines.every(x=>x.placed>=x.qty);
+  put('invoices',key(o.no),{...o,lines,status:done?'done':'open',doneAt:done?Date.now():undefined});
+  puLast={no:o.no,bc,n,shelf:puShelfCur};
+  const m=$('puMsg');m.className='msg';m.innerHTML=`✓ +${n} · ${esc(pname(bc))} → <span class="shelf">${esc(puShelfCur)}</span> <button class="x" type="button" id="puUndo">Geri al</button>`+(done?'<br>Faturadaki her şey rafa kondu.':'');
+  $('puUndo').onclick=undo;$('puQty').value=1;foc($('puProd'));
+}
+function undo(){
+  const u=puLast;puLast=null;if(!u)return;
+  const o=S.invoices.get(key(u.no));if(!o)return;
+  addStock(u.shelf,u.bc,-u.n);
+  put('invoices',key(o.no),{...o,lines:o.lines.map(x=>x.barcode===u.bc?{...x,placed:Math.max(0,x.placed-u.n)}:x),status:'open',doneAt:undefined});
+  puFlash('Geri alındı');
+}
+$('puProd').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  const raw=$('puProd').value.trim();$('puProd').value='';if(!raw)return;
+  if(S.shelves.has(key(norm(raw)))){$('puShelf').value=norm(raw);$('puShelf').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return}
+  if(!puShelfCur){puFlash('Önce rafı okutun',true);foc($('puShelf'));return}
+  const o=S.invoices.get(key(putNo||''));if(!o)return;
+  const n=Math.max(1,parseInt($('puQty').value)||1);
+  const cand=new Set([raw,...resolve(raw)]);
+  const hits=o.lines.filter(l=>cand.has(l.barcode)||(l.code&&nk(l.code)===nk(raw))).map(l=>l.barcode);
+  if(!hits.length){puFlash('⚠ Bu ürün bu faturada yok: '+raw,true);return}
+  if(hits.length>1){choose($('puMsg'),hits,b=>place(b,n));return}
+  place(hits[0],n);
+});
+$('puTable').onclick=e=>{const bc=e.target.dataset.all;if(bc==null)return;const o=S.invoices.get(key(putNo||''));const l=o?.lines.find(x=>x.barcode===bc);if(l)place(bc,l.qty-l.placed)};
+$('puClose').onclick=()=>{putNo=null;renderPut()};
+$('puDel').onclick=()=>{const b=$('puDel');if(b.dataset.sure){delete b.dataset.sure;b.textContent='Faturayı sil';del('invoices',key(putNo));putNo=null;renderPut();return}b.dataset.sure=1;b.textContent='Silmek için tekrar basın (stok değişmez)'};
+
 /* ---------- overview ---------- */
 function renderHome(){
   const st=[...S.stock.values()];
   const used=new Set(st.filter(s=>s.qty>0).map(s=>s.shelf));
-  const k=[[st.reduce((a,s)=>a+s.qty,0),'adet stokta'],[S.products.size,'ürün'],[S.shelves.size,'raf'],[S.shelves.size-[...S.shelves.values()].filter(s=>used.has(s.code)).length,'boş raf'],[[...S.orders.values()].filter(o=>o.status!=='done').length,'hazırlanacak sipariş']];
+  const k=[[st.reduce((a,s)=>a+s.qty,0),'adet stokta'],[S.products.size,'ürün'],[S.shelves.size,'raf'],[S.shelves.size-[...S.shelves.values()].filter(s=>used.has(s.code)).length,'boş raf'],[[...S.orders.values()].filter(o=>o.status!=='done').length,'hazırlanacak sipariş'],[[...S.invoices.values()].filter(o=>o.status!=='done').length,'rafa konacak fatura']];
   $('kpis').innerHTML=k.map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
 }
-function render(){if(!ready)return;renderHome();renderShelves();renderProducts();renderOrders();renderPick();renderFind()}
+function render(){cidx=null;if(!ready)return;renderHome();renderShelves();renderProducts();renderOrders();renderPick();renderFind();renderInvoices();renderPut()}
 
 /* ---------- camera scanning ---------- */
-const CONT=new Set(['rProd','pkScan','oProd']); // keep camera open for many scans
+const CONT=new Set(['rProd','pkScan','oProd','puProd']); // keep camera open for many scans
 let qr=null,scanTarget=null,lastCode='',lastAt=0;
 function feed(id,code){
   const el=$(id);if(!el)return;
@@ -313,12 +574,12 @@ $('installBtn').onclick=async()=>{
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- login & sync ---------- */
-const screen=w=>{for(const s of['login','setup','app'])$(s).classList.toggle('hide',s!==w);$('nav').classList.toggle('hide',w!=='app')};
+const screen=w=>{for(const s of['login','setup','app'])$(s).classList.toggle('hide',s!==w);$('nav').classList.toggle('hide',w!=='app');if(w!=='app')window.__depoHazir=true};
 function getCfg(){
   const c=window.WMS_CONFIG||{};if(c.supabaseUrl&&c.supabaseKey)return c;
   try{return JSON.parse(localStorage.getItem('wms-cfg')||'null')}catch(e){return null}
 }
-let client=null,chan=null;
+let client=null,chan=null,rtT=0;
 async function loadAll(){
   const all=[];
   for(let from=0;;from+=1000){
@@ -332,14 +593,14 @@ async function loadAll(){
 async function startSync(){
   screen('app');$('logoutBtn').classList.remove('hide');
   $('status').textContent='Veriler yükleniyor…';
-  try{await loadAll()}catch(e){$('status').textContent='Bağlantı yok — cihazdaki son kayıt gösteriliyor';sb=client;return}
-  sb=client;
+  try{await loadAll()}catch(e){$('status').textContent='Bağlantı yok — cihazdaki son kayıt gösteriliyor';sb=client;window.__depoHazir=true;return}
+  sb=client;window.__depoHazir=true;
   $('status').textContent='Bağlı · veriler tüm çalışanlarla ortak';
   chan?.unsubscribe();
   chan=client.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
     if(p.eventType==='DELETE'){const o=p.old;if(S[o.col]){S[o.col].delete(o.id)}}
     else{const n=p.new;if(S[n.col])S[n.col].set(n.id,n.data)}
-    lsSave();render();
+    clearTimeout(rtT);rtT=setTimeout(()=>{lsSave();render()},150);
   }).subscribe(s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')$('status').textContent='Canlı bağlantı koptu — kendiliğinden yeniden bağlanır'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sb)loadAll().catch(()=>{})});
@@ -365,7 +626,7 @@ $('localBtn').onclick=()=>{localStorage.setItem('wms-mode','local');location.rel
 /* ---------- boot ---------- */
 lsLoad();ready=true;render();
 (async()=>{
-  if(localStorage.getItem('wms-mode')==='local'){screen('app');$('logoutBtn').classList.remove('hide');$('logoutBtn').textContent='Veritabanına bağlan';$('status').textContent='Deneme: veriler sadece bu cihazda';return}
+  if(localStorage.getItem('wms-mode')==='local'){screen('app');$('logoutBtn').classList.remove('hide');$('logoutBtn').textContent='Veritabanına bağlan';$('status').textContent='Deneme: veriler sadece bu cihazda';window.__depoHazir=true;return}
   const cfg=getCfg();
   if(!cfg||typeof supabase==='undefined'){screen('setup');$('status').textContent='';return}
   client=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true}});
