@@ -1,8 +1,8 @@
 {
-  "name": "إدارة المستودع",
-  "short_name": "المستودع",
-  "lang": "ar",
-  "dir": "rtl",
+  "name": "Depo Yönetimi",
+  "short_name": "Depo",
+  "lang": "tr",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

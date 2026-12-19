@@ -1,54 +1,54 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="tr" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>إدارة المستودع</title>
+<title>Depo Yönetimi</title>
 <meta name="theme-color" content="#b8f5d0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="المستودع">
+<meta name="apple-mobile-web-app-title" content="Depo">
 <link rel="stylesheet" href="style.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header><div class="wrap">
-  <h1>إدارة المستودع</h1>
+  <h1>Depo Yönetimi</h1>
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
-    <p id="status" style="margin:0">جاري التحميل…</p>
-    <span class="row"><button class="b hide" id="installBtn" style="background:#0b0b0b;color:#fff">تثبيت التطبيق</button><button class="b g hide" id="logoutBtn">خروج</button></span>
+    <p id="status" style="margin:0">Yükleniyor…</p>
+    <span class="row"><button class="b hide" id="installBtn" style="background:#0b0b0b;color:#fff">Uygulamayı yükle</button><button class="b g hide" id="logoutBtn">Çıkış</button></span>
   </div>
   <nav role="tablist" id="nav" class="hide">
-    <button data-t="home" aria-selected="true">الرئيسية</button>
-    <button data-t="receive">استلام</button>
-    <button data-t="orders">الطلبات</button>
-    <button data-t="find">بحث</button>
-    <button data-t="shelves">الرفوف</button>
-    <button data-t="products">المنتجات</button>
+    <button data-t="home" aria-selected="true">Ana sayfa</button>
+    <button data-t="receive">Mal kabul</button>
+    <button data-t="orders">Siparişler</button>
+    <button data-t="find">Ara</button>
+    <button data-t="shelves">Raflar</button>
+    <button data-t="products">Ürünler</button>
   </nav>
 </div></header>
 
 <div id="login" class="hide">
   <form class="card" id="loginForm">
-    <h2 style="margin:0">تسجيل الدخول</h2>
-    <label>الإيميل<input id="lEmail" type="email" autocapitalize="none" autocorrect="off" autocomplete="username" required></label>
-    <label>كلمة السر<input id="lPass" type="password" autocomplete="current-password" required></label>
-    <button class="b" type="submit">دخول</button>
+    <h2 style="margin:0">Giriş yap</h2>
+    <label>E-posta<input id="lEmail" type="email" autocapitalize="none" autocorrect="off" autocomplete="username" required></label>
+    <label>Şifre<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <button class="b" type="submit">Giriş</button>
     <div id="lMsg" class="msg err"></div>
   </form>
 </div>
 
 <div id="setup" class="hide" style="max-width:520px;margin:40px auto;padding:0 16px">
   <form class="card" id="setupForm" style="display:grid;gap:12px">
-    <h2 style="margin:0">ربط قاعدة البيانات</h2>
-    <p class="hint" style="margin:0">من Supabase ← Project Settings ← API. أو اضغط «تجربة بدون ربط» والبيانات بتنحفظ على هالموبايل بس.</p>
+    <h2 style="margin:0">Veritabanı bağlantısı</h2>
+    <p class="hint" style="margin:0">Supabase → Project Settings → API. Ya da «Bağlantısız dene»ye basın; veriler sadece bu cihazda saklanır.</p>
     <label>Project URL<input id="cUrl" class="code" placeholder="https://xxxx.supabase.co"></label>
     <label>anon / publishable key<input id="cKey" class="code"></label>
-    <button class="b" type="submit">حفظ</button>
-    <button class="b g" type="button" id="localBtn">تجربة بدون ربط</button>
+    <button class="b" type="submit">Kaydet</button>
+    <button class="b g" type="button" id="localBtn">Bağlantısız dene</button>
   </form>
 </div>
 
@@ -58,113 +58,113 @@
 <section id="home" class="on">
   <div class="kpis" id="kpis"></div>
   <div class="grid">
-    <div class="card"><h2>طلبات جديدة</h2><div id="homeOrders"></div></div>
-    <div class="card"><h2>طريقة الشغل</h2>
-      <div class="step"><i>1</i>عرّف الرفوف واطبع باركود لكل رف (تبويب الرفوف)</div>
-      <div class="step"><i>2</i>وقت الاستلام: امسح الرف، بعدين امسح القطع وحدة وحدة</div>
-      <div class="step"><i>3</i>لما يجي طلب أونلاين: دخّله، وبيطلعلك على أي رف كل قطعة</div>
-      <div class="step"><i>4</i>امسح القطع وقت تسحبها، واضغط «تم التجهيز» فبينقص المخزون</div>
-      <p class="hint">بيشتغل مع أي قارئ باركود USB أو بلوتوث (بيكتب الكود وبيضغط Enter لحاله).</p>
+    <div class="card"><h2>Yeni siparişler</h2><div id="homeOrders"></div></div>
+    <div class="card"><h2>Nasıl çalışır</h2>
+      <div class="step"><i>1</i>Rafları tanımlayın ve her raf için barkod yazdırın (Raflar sekmesi)</div>
+      <div class="step"><i>2</i>Mal kabulde: önce rafı, sonra ürünleri tek tek okutun</div>
+      <div class="step"><i>3</i>Online sipariş gelince girin; her ürünün hangi rafta olduğunu gösterir</div>
+      <div class="step"><i>4</i>Ürünleri toplarken okutun, «Hazırlandı»ya basınca stok düşer</div>
+      <p class="hint">USB veya Bluetooth barkod okuyucu ya da telefon kamerası ile çalışır.</p>
     </div>
   </div>
 </section>
 
 <section id="receive">
-  <h2>استلام بضاعة ووضعها على الرف</h2>
+  <h2>Mal kabul ve rafa yerleştirme</h2>
   <div class="grid">
     <div class="card">
-      <label>1. امسح باركود الرف<span class="scanrow"><input id="rShelf" class="big code" autocomplete="off" placeholder="A-01-1"><button type="button" class="cam" data-scan="rShelf" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+      <label>1. Raf barkodunu okutun<span class="scanrow"><input id="rShelf" class="big code" autocomplete="off" placeholder="A-01-1"><button type="button" class="cam" data-scan="rShelf" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
       <p id="rShelfName" class="hint"></p>
       <div class="row">
-        <label>2. امسح باركود المنتج<span class="scanrow"><input id="rProd" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="rProd" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-        <label style="flex:0 0 110px">الكمية<input id="rQty" type="number" min="1" value="1" class="big"></label>
+        <label>2. Ürün barkodunu okutun<span class="scanrow"><input id="rProd" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="rProd" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+        <label style="flex:0 0 110px">Adet<input id="rQty" type="number" min="1" value="1" class="big"></label>
       </div>
-      <p class="hint">كل مسحة بتضيف الكمية على الرف مباشرة. الرف بيضل محفوظ لحتى تمسح رف تاني.</p>
+      <p class="hint">Her okutma adedi doğrudan rafa ekler. Başka raf okutana kadar raf seçili kalır.</p>
       <div id="rMsg" class="msg"></div>
     </div>
-    <div class="card"><h3 style="margin-top:0">آخر عمليات الاستلام</h3><div id="rLog" class="hint">ما في شي لهلق</div></div>
+    <div class="card"><h3 style="margin-top:0">Son mal kabuller</h3><div id="rLog" class="hint">Henüz bir şey yok</div></div>
   </div>
 </section>
 
 <section id="orders">
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
-    <h2 style="margin:0">الطلبات</h2>
-    <button class="b" id="newOrderBtn">+ طلب جديد</button>
+    <h2 style="margin:0">Siparişler</h2>
+    <button class="b" id="newOrderBtn">+ Yeni sipariş</button>
   </div>
   <div class="row" style="margin-bottom:12px">
-    <label style="flex:0 1 220px">الحالة<select id="oFilter"><option value="open">المفتوحة</option><option value="done">المكتملة</option><option value="all">الكل</option></select></label>
+    <label style="flex:0 1 220px">Durum<select id="oFilter"><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label>
   </div>
   <div id="oList"></div>
   <div id="pick" class="card" style="margin-top:20px;display:none"></div>
 </section>
 
 <section id="find">
-  <h2>وين موجود هالمنتج؟</h2>
-  <label>امسح الباركود أو اكتب اسم المنتج / رقم الرف<span class="scanrow"><input id="fQ" class="big" autocomplete="off"><button type="button" class="cam" data-scan="fQ" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+  <h2>Bu ürün nerede?</h2>
+  <label>Barkod okutun ya da ürün adı / raf kodu yazın<span class="scanrow"><input id="fQ" class="big" autocomplete="off"><button type="button" class="cam" data-scan="fQ" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
   <div id="fRes" style="margin-top:16px"></div>
 </section>
 
 <section id="shelves">
-  <h2>الرفوف وباركود الرفوف</h2>
+  <h2>Raflar ve raf barkodları</h2>
   <div class="grid">
     <div class="card">
-      <h3 style="margin-top:0">رف واحد</h3>
+      <h3 style="margin-top:0">Tek raf</h3>
       <div class="row">
-        <label>كود الرف<input id="s1Code" class="code" placeholder="مثلاً B-07-3" autocomplete="off"></label>
-        <button class="b" id="s1Add">إضافة + باركود</button>
+        <label>Raf kodu<input id="s1Code" class="code" placeholder="örn. B-07-3" autocomplete="off"></label>
+        <button class="b" id="s1Add">Ekle + barkod</button>
       </div>
-      <p class="hint">بتقدر تكتب أي كود: حروف وأرقام وشرطة.</p>
+      <p class="hint">İstediğiniz kodu yazabilirsiniz: harf, rakam ve tire.</p>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">مجموعة رفوف</h3>
+      <h3 style="margin-top:0">Raf grubu</h3>
       <div class="row">
-        <label style="flex:1 1 90px">الممر<input id="sZone" value="A" maxlength="4" class="code"></label>
-        <label style="flex:1 1 90px">من رف<input id="sFrom" type="number" min="1" value="1"></label>
-        <label style="flex:1 1 90px">إلى رف<input id="sTo" type="number" min="1" value="10"></label>
-        <label style="flex:1 1 90px">الطوابق<input id="sLv" type="number" min="1" value="4"></label>
+        <label style="flex:1 1 90px">Koridor<input id="sZone" value="A" maxlength="4" class="code"></label>
+        <label style="flex:1 1 90px">Raf başı<input id="sFrom" type="number" min="1" value="1"></label>
+        <label style="flex:1 1 90px">Raf sonu<input id="sTo" type="number" min="1" value="10"></label>
+        <label style="flex:1 1 90px">Kat sayısı<input id="sLv" type="number" min="1" value="4"></label>
       </div>
-      <div class="row" style="margin-top:10px"><button class="b" id="sAdd">إضافة + باركود</button></div>
-      <p class="hint">مثال: الممر A، الرف 01، الطابق 1 ← <span class="shelf">A-01-1</span></p>
+      <div class="row" style="margin-top:10px"><button class="b" id="sAdd">Ekle + barkod</button></div>
+      <p class="hint">Örnek: koridor A, raf 01, kat 1 → <span class="shelf">A-01-1</span></p>
     </div>
   </div>
   <div id="sMsg" class="msg"></div>
 
   <div class="card" id="labelBox" style="margin-bottom:20px">
     <div class="row" style="justify-content:space-between">
-      <h3 style="margin:0">الباركود الجاهز للطباعة (<span id="selN">0</span>)</h3>
+      <h3 style="margin:0">Yazdırmaya hazır barkodlar (<span id="selN">0</span>)</h3>
       <span class="row">
-        <label style="flex:0 1 220px">حجم الملصق<select id="lSize">
-          <option value="a4-3">ورقة A4: ثلاث ملصقات بالسطر</option>
-          <option value="a4-2">ورقة A4: ملصقين كبار بالسطر</option>
-          <option value="roll">طابعة ملصقات 50×30 مم</option>
-          <option value="roll2">طابعة ملصقات 100×50 مم</option>
+        <label style="flex:0 1 220px">Etiket boyutu<select id="lSize">
+          <option value="a4-3">A4 kağıt: satırda 3 etiket</option>
+          <option value="a4-2">A4 kağıt: satırda 2 büyük etiket</option>
+          <option value="roll">Etiket yazıcı 50×30 mm</option>
+          <option value="roll2">Etiket yazıcı 100×50 mm</option>
         </select></label>
-        <button class="g b" id="sClear">مسح التحديد</button>
-        <button class="b" id="sPrint" disabled>طباعة</button>
+        <button class="g b" id="sClear">Seçimi temizle</button>
+        <button class="b" id="sPrint" disabled>Yazdır</button>
       </span>
     </div>
     <div id="lPrev" class="labels"></div>
   </div>
 
   <div class="row" style="margin:16px 0">
-    <label style="flex:1 1 220px">كل الرفوف: فلترة<input id="sQ" placeholder="مثلاً A-01" class="code"></label>
-    <button class="g b" id="sAll">تحديد الكل للطباعة</button>
+    <label style="flex:1 1 220px">Tüm raflar: filtre<input id="sQ" placeholder="örn. A-01" class="code"></label>
+    <button class="g b" id="sAll">Tümünü seç</button>
   </div>
   <div id="sList"></div>
 </section>
 
 <section id="products">
-  <h2>المنتجات</h2>
+  <h2>Ürünler</h2>
   <div class="card">
     <div class="row">
-      <label>الباركود<span class="scanrow"><input id="pCode" class="code" autocomplete="off"><button type="button" class="cam" data-scan="pCode" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-      <label>الاسم<input id="pName" autocomplete="off"></label>
-      <label>المقاس / اللون<input id="pVar" autocomplete="off"></label>
-      <button class="b" id="pAdd">حفظ</button>
+      <label>Barkod<span class="scanrow"><input id="pCode" class="code" autocomplete="off"><button type="button" class="cam" data-scan="pCode" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+      <label>Ad<input id="pName" autocomplete="off"></label>
+      <label>Beden / renk<input id="pVar" autocomplete="off"></label>
+      <button class="b" id="pAdd">Kaydet</button>
     </div>
-    <p class="hint">مش ضروري تعرّف المنتج قبل الاستلام. إذا مسحت باركود جديد بينضاف لحاله وبتقدر تسميه بعدين.</p>
+    <p class="hint">Ürünü önceden tanımlamak gerekmez. Yeni bir barkod okutulunca otomatik eklenir, adını sonra verebilirsiniz.</p>
   </div>
-  <label style="margin:16px 0">بحث<input id="pQ" autocomplete="off"></label>
+  <label style="margin:16px 0">Ara<input id="pQ" autocomplete="off"></label>
   <div id="pList"></div>
 </section>
 </main>
@@ -173,29 +173,29 @@
 </div>
 
 <dialog id="dlg">
-  <h2>طلب جديد</h2>
+  <h2>Yeni sipariş</h2>
   <div class="row">
-    <label>رقم الطلب<input id="oNo" class="code" autocomplete="off"></label>
-    <label>القناة<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>المتجر الإلكتروني</option><option>Instagram</option><option>أخرى</option></select></label>
+    <label>Sipariş no<input id="oNo" class="code" autocomplete="off"></label>
+    <label>Kanal<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>Web mağaza</option><option>Instagram</option><option>Diğer</option></select></label>
   </div>
-  <label style="margin-top:10px">الزبون (اختياري)<input id="oCust" autocomplete="off"></label>
+  <label style="margin-top:10px">Müşteri (isteğe bağlı)<input id="oCust" autocomplete="off"></label>
   <div class="row" style="margin-top:10px">
-    <label>امسح أو اكتب باركود المنتج<span class="scanrow"><input id="oProd" class="code" autocomplete="off"><button type="button" class="cam" data-scan="oProd" aria-label="مسح بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-    <label style="flex:0 0 90px">الكمية<input id="oQty" type="number" min="1" value="1"></label>
-    <button class="g b" id="oAddLine">إضافة</button>
+    <label>Ürün barkodunu okutun veya yazın<span class="scanrow"><input id="oProd" class="code" autocomplete="off"><button type="button" class="cam" data-scan="oProd" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+    <label style="flex:0 0 90px">Adet<input id="oQty" type="number" min="1" value="1"></label>
+    <button class="g b" id="oAddLine">Ekle</button>
   </div>
   <div id="oLines" style="margin-top:10px"></div>
   <div id="oMsg" class="msg err"></div>
   <div class="row" style="justify-content:flex-end">
-    <button class="g b" id="oCancel">إلغاء</button>
-    <button class="b" id="oSave">حفظ الطلب</button>
+    <button class="g b" id="oCancel">İptal</button>
+    <button class="b" id="oSave">Siparişi kaydet</button>
   </div>
 </dialog>
 
 <dialog id="scanDlg">
   <div id="reader"></div>
-  <p id="scanMsg" class="hint" style="text-align:center">وجّه الكاميرا على الباركود</p>
-  <div class="row" style="justify-content:center"><button class="b g" id="scanClose">إغلاق</button></div>
+  <p id="scanMsg" class="hint" style="text-align:center">Kamerayı barkoda tutun</p>
+  <div class="row" style="justify-content:center"><button class="b g" id="scanClose">Kapat</button></div>
 </dialog>
 
 <div id="printArea"></div>
