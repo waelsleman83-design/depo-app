@@ -70,6 +70,12 @@
       <div class="step"><i>4</i>Ürünleri toplarken okutun, «Hazırlandı»ya basınca stok düşer</div>
       <p class="hint">USB veya Bluetooth barkod okuyucu ya da telefon kamerası ile çalışır.</p>
     </div>
+    <div class="card yon"><h2>Veri</h2>
+      <p class="hint" style="margin-top:0">Bu cihazdaki tüm kayıtları (raflar, ürünler, stok, siparişler, faturalar) tek dosya olarak indirir.</p>
+      <button class="b g" id="vIndir" type="button">Verileri indir (.json)</button>
+      <div id="vYukleBox" class="hide" style="margin-top:12px"><label>İndirilen dosyayı depo sunucusuna yükle<input type="file" id="vYukle" accept=".json,application/json"></label></div>
+      <div id="vMsg" class="msg"></div>
+    </div>
   </div>
 </section>
 
@@ -93,7 +99,7 @@
 <section id="invoices">
   <h2>Faturalar</h2>
   <div class="grid">
-    <div class="card">
+    <div class="card yon">
       <h3 style="margin-top:0">Excel'den fatura aktar</h3>
       <label>Fatura dosyası (.xlsx, .xls, .xlsb, .csv)<input type="file" id="iFile" accept=".xlsx,.xls,.xlsb,.xlsm,.csv"></label>
       <div id="iMap" class="hide">
@@ -129,20 +135,20 @@
     </div>
     <div id="puMsg" class="msg"></div>
     <div id="puTable"></div>
-    <div class="row" style="justify-content:space-between;align-items:center;margin-top:14px"><button class="x" id="puDel" type="button">Faturayı sil</button><span id="puCnt" class="hint"></span></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:14px"><button class="x yon" id="puDel" type="button">Faturayı sil</button><span id="puCnt" class="hint"></span></div>
   </div>
 </section>
 
 <section id="orders">
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
     <h2 style="margin:0">Siparişler</h2>
-    <button class="b" id="newOrderBtn">+ Yeni sipariş</button>
+    <button class="b yon" id="newOrderBtn">+ Yeni sipariş</button>
   </div>
   <div class="row" style="margin-bottom:12px">
     <label style="flex:0 1 220px">Durum<select id="oFilter"><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label>
   </div>
   <div id="oList"></div>
-  <div class="card" style="margin-top:16px">
+  <div class="card yon" style="margin-top:16px">
     <h3 style="margin-top:0">Excel'den şube siparişi aktar</h3>
     <label>Eksik listesi (.xlsx, .xls, .xlsb)<input type="file" id="xFile" accept=".xlsx,.xls,.xlsb,.xlsm"></label>
     <p class="hint">Sipariş sütununda «2 seri» ya da «10 adet» yazan satırlar alınır. Seri adedi asorti sütunundan hesaplanır (S2 M2 L2 = 6).</p>
@@ -168,7 +174,7 @@
 <section id="shelves">
   <h2>Raflar ve raf barkodları</h2>
   <div class="grid">
-    <div class="card">
+    <div class="card yon">
       <h3 style="margin-top:0">Tek raf</h3>
       <div class="row">
         <label>Raf kodu<input id="s1Code" class="code" placeholder="örn. B-07-3" autocomplete="off"></label>
@@ -226,7 +232,7 @@
     </div>
     <p class="hint">Ürünü önceden tanımlamak gerekmez. Yeni bir barkod okutulunca otomatik eklenir, adını sonra verebilirsiniz.</p>
   </div>
-  <div class="card" style="margin-top:14px">
+  <div class="card yon" style="margin-top:14px">
     <h3 style="margin-top:0">Dashboard dosyasından ürünleri aktar</h3>
     <p class="hint">dashboard.xlsx ya da .xlsb seçin. «kod sözlüğü» sayfasındaki model kodları barkod, «Toplam» sayfasındaki kodlar ürün kodu olarak eklenir. Elle verdiğiniz adlar silinmez.</p>
     <label>Dosya<input type="file" id="dFile" accept=".xlsx,.xlsb,.xlsm,.xls"></label>
