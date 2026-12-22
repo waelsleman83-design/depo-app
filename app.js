@@ -313,7 +313,7 @@ $('installBtn').onclick=async()=>{
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- login & sync ---------- */
-const screen=w=>{for(const s of['login','setup','app'])$(s).classList.toggle('hide',s!==w);$('nav').classList.toggle('hide',w!=='app')};
+const screen=w=>{for(const s of['login','setup','app'])$(s).classList.toggle('hide',s!==w);$('nav').classList.toggle('hide',w!=='app');if(w!=='app')window.__depoHazir=true};
 function getCfg(){
   const c=window.WMS_CONFIG||{};if(c.supabaseUrl&&c.supabaseKey)return c;
   try{return JSON.parse(localStorage.getItem('wms-cfg')||'null')}catch(e){return null}
@@ -332,8 +332,8 @@ async function loadAll(){
 async function startSync(){
   screen('app');$('logoutBtn').classList.remove('hide');
   $('status').textContent='Veriler yükleniyor…';
-  try{await loadAll()}catch(e){$('status').textContent='Bağlantı yok — cihazdaki son kayıt gösteriliyor';sb=client;return}
-  sb=client;
+  try{await loadAll()}catch(e){$('status').textContent='Bağlantı yok — cihazdaki son kayıt gösteriliyor';sb=client;window.__depoHazir=true;return}
+  sb=client;window.__depoHazir=true;
   $('status').textContent='Bağlı · veriler tüm çalışanlarla ortak';
   chan?.unsubscribe();
   chan=client.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
@@ -365,7 +365,7 @@ $('localBtn').onclick=()=>{localStorage.setItem('wms-mode','local');location.rel
 /* ---------- boot ---------- */
 lsLoad();ready=true;render();
 (async()=>{
-  if(localStorage.getItem('wms-mode')==='local'){screen('app');$('logoutBtn').classList.remove('hide');$('logoutBtn').textContent='Veritabanına bağlan';$('status').textContent='Deneme: veriler sadece bu cihazda';return}
+  if(localStorage.getItem('wms-mode')==='local'){screen('app');$('logoutBtn').classList.remove('hide');$('logoutBtn').textContent='Veritabanına bağlan';$('status').textContent='Deneme: veriler sadece bu cihazda';window.__depoHazir=true;return}
   const cfg=getCfg();
   if(!cfg||typeof supabase==='undefined'){screen('setup');$('status').textContent='';return}
   client=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true}});
