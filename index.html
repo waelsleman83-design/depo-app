@@ -13,9 +13,6 @@
 <meta name="apple-mobile-web-app-title" content="Depo">
 <link rel="stylesheet" href="style.css">
 <script>try{var t=localStorage.getItem("wms-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"koyu":"acik");document.documentElement.dataset.tema=t}catch(e){}</script>
-<style id="giris-css">html.giris #kenar,html.giris body>#app,html.giris body>#login,html.giris body>#setup{opacity:0}</style>
-<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("giris");setTimeout(function(){document.documentElement.classList.remove("giris")},4000)}</script>
-<script src="giris.js" defer></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -23,7 +20,7 @@
   <div class="logo">DEPO<small>HADİSE · depo yönetimi</small></div>
   <nav role="tablist" id="nav" class="hide" aria-label="Bölümler">
     <small class="navbas">Depo</small>
-    <button data-t="home" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.2 8 2.3l6 4.9V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM6.3 14V9.5h3.4V14"/></svg><span>Ana sayfa</span></button><button data-t="receive"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 8 2l5.5 3v6L8 14l-5.5-3zM2.5 5 8 8l5.5-3M8 8v6"/></svg><span>Mal kabul</span></button><button data-t="invoices"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5.5L12.5 5v9.2h-8.5zM9.3 1.8V5.2h3.2M6.3 8.2h4M6.3 10.8h4"/></svg><span>Faturalar</span></button><button data-t="orders"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-2-1.3L8 14l-2-1.3L4 14zM6 5.5h4M6 8h4"/></svg><span>Siparişler</span></button><button data-t="find"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span>Ara</span></button><button data-t="shelves"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12M13.5 2v12M2.5 5.5h11M2.5 10h11M5 3.5h2M9 8h2.5M5 12.5h3"/></svg><span>Raflar</span></button><button data-t="products"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h1.2M5 3.5h9M2 8h1.2M5 8h9M2 12.5h1.2M5 12.5h9"/></svg><span>Ürünler</span></button>
+    <button data-t="home" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.2 8 2.3l6 4.9V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM6.3 14V9.5h3.4V14"/></svg><span>Ana sayfa</span></button><button data-t="receive"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 8 2l5.5 3v6L8 14l-5.5-3zM2.5 5 8 8l5.5-3M8 8v6"/></svg><span>Mal kabul</span></button><button data-t="orders"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-2-1.3L8 14l-2-1.3L4 14zM6 5.5h4M6 8h4"/></svg><span>Siparişler</span></button><button data-t="find"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM14 14l-3.5-3.5"/></svg><span>Ara</span></button><button data-t="shelves"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12M13.5 2v12M2.5 5.5h11M2.5 10h11M5 3.5h2M9 8h2.5M5 12.5h3"/></svg><span>Raflar</span></button><button data-t="products"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h1.2M5 3.5h9M2 8h1.2M5 8h9M2 12.5h1.2M5 12.5h9"/></svg><span>Ürünler</span></button>
   </nav>
   <div class="kenar-ozet">
     <p id="status">Yükleniyor…</p>
@@ -70,12 +67,6 @@
       <div class="step"><i>4</i>Ürünleri toplarken okutun, «Hazırlandı»ya basınca stok düşer</div>
       <p class="hint">USB veya Bluetooth barkod okuyucu ya da telefon kamerası ile çalışır.</p>
     </div>
-    <div class="card yon"><h2>Veri</h2>
-      <p class="hint" style="margin-top:0">Bu cihazdaki tüm kayıtları (raflar, ürünler, stok, siparişler, faturalar) tek dosya olarak indirir.</p>
-      <button class="b g" id="vIndir" type="button">Verileri indir (.json)</button>
-      <div id="vYukleBox" class="hide" style="margin-top:12px"><label>İndirilen dosyayı depo sunucusuna yükle<input type="file" id="vYukle" accept=".json,application/json"></label></div>
-      <div id="vMsg" class="msg"></div>
-    </div>
   </div>
 </section>
 
@@ -96,72 +87,15 @@
   </div>
 </section>
 
-<section id="invoices">
-  <h2>Faturalar</h2>
-  <div class="grid">
-    <div class="card yon">
-      <h3 style="margin-top:0">Excel'den fatura aktar</h3>
-      <label>Fatura dosyası (.xlsx, .xls, .xlsb, .csv)<input type="file" id="iFile" accept=".xlsx,.xls,.xlsb,.xlsm,.csv"></label>
-      <div id="iMap" class="hide">
-        <div class="row" style="margin-top:12px">
-          <label>Fatura no<input id="iNo" class="code" autocomplete="off"></label>
-          <label>Tedarikçi<input id="iSup" autocomplete="off"></label>
-          <label style="flex:0 1 170px">Tarih<input id="iDate" type="date"></label>
-        </div>
-        <p class="hint">Sütunları kontrol edin. Barkod ya da ürün kodundan biri ve adet gerekli.</p>
-        <div class="row" id="iCols"></div>
-        <div id="iPrev" class="scroll" style="margin-top:12px"></div>
-        <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g b" id="iCancel" type="button">Vazgeç</button><button class="b" id="iSave" type="button">Faturayı kaydet</button></div>
-      </div>
-      <div id="iMsg" class="msg"></div>
-    </div>
-    <div class="card"><h3 style="margin-top:0">Nasıl çalışır</h3>
-      <div class="step"><i>1</i>Faturanın Excel dosyasını seçin, sütunları kontrol edip kaydedin</div>
-      <div class="step"><i>2</i>Listeden faturayı açın: «Rafa yerleştir»</div>
-      <div class="step"><i>3</i>Önce rafı, sonra faturadaki ürünleri okutun. Her okutma stoğa ekler</div>
-      <div class="step"><i>4</i>Hepsi rafa konunca fatura «Tamamlandı» olur</div>
-      <p class="hint">Ürün barkodu yerine ürün kodunu da okutabilir ya da yazabilirsiniz.</p>
-    </div>
-  </div>
-  <div class="row" style="margin:16px 0 12px"><label style="flex:0 1 220px">Durum<select id="iFilter"><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label></div>
-  <div id="iList"></div>
-  <div id="put" class="card hide" style="margin-top:20px">
-    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0" id="puTitle"></h2><button class="g b" id="puClose" type="button">Kapat</button></div>
-    <p class="hint" id="puSub"></p>
-    <div class="row">
-      <label>1. Raf barkodunu okutun<span class="scanrow"><input id="puShelf" class="big code" autocomplete="off" placeholder="A-01-1"><button type="button" class="cam" data-scan="puShelf" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-      <label>2. Ürün barkodu ya da kodu<span class="scanrow"><input id="puProd" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="puProd" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-      <label style="flex:0 0 100px">Adet<input id="puQty" type="number" min="1" value="1" class="big"></label>
-    </div>
-    <div id="puMsg" class="msg"></div>
-    <div id="puTable"></div>
-    <div class="row" style="justify-content:space-between;align-items:center;margin-top:14px"><button class="x yon" id="puDel" type="button">Faturayı sil</button><span id="puCnt" class="hint"></span></div>
-  </div>
-</section>
-
 <section id="orders">
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
     <h2 style="margin:0">Siparişler</h2>
-    <button class="b yon" id="newOrderBtn">+ Yeni sipariş</button>
+    <button class="b" id="newOrderBtn">+ Yeni sipariş</button>
   </div>
   <div class="row" style="margin-bottom:12px">
     <label style="flex:0 1 220px">Durum<select id="oFilter"><option value="open">Açık</option><option value="done">Tamamlanan</option><option value="all">Tümü</option></select></label>
   </div>
   <div id="oList"></div>
-  <div class="card yon" style="margin-top:16px">
-    <h3 style="margin-top:0">Excel'den şube siparişi aktar</h3>
-    <label>Eksik listesi (.xlsx, .xls, .xlsb)<input type="file" id="xFile" accept=".xlsx,.xls,.xlsb,.xlsm"></label>
-    <p class="hint">Sipariş sütununda «2 seri» ya da «10 adet» yazan satırlar alınır. Seri adedi asorti sütunundan hesaplanır (S2 M2 L2 = 6).</p>
-    <div id="xMap" class="hide">
-      <div class="row" style="margin-top:12px">
-        <label>Sipariş no<input id="xNo" class="code" autocomplete="off"></label>
-        <label>Şube<input id="xBr" autocomplete="off"></label>
-      </div>
-      <div id="xPrev" class="scroll" style="margin-top:12px"></div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g b" id="xCancel" type="button">Vazgeç</button><button class="b" id="xSave" type="button">Siparişi kaydet</button></div>
-    </div>
-    <div id="xMsg" class="msg"></div>
-  </div>
   <div id="pick" class="card" style="margin-top:20px;display:none"></div>
 </section>
 
@@ -174,7 +108,7 @@
 <section id="shelves">
   <h2>Raflar ve raf barkodları</h2>
   <div class="grid">
-    <div class="card yon">
+    <div class="card">
       <h3 style="margin-top:0">Tek raf</h3>
       <div class="row">
         <label>Raf kodu<input id="s1Code" class="code" placeholder="örn. B-07-3" autocomplete="off"></label>
@@ -225,20 +159,13 @@
   <div class="card">
     <div class="row">
       <label>Barkod<span class="scanrow"><input id="pCode" class="code" autocomplete="off"><button type="button" class="cam" data-scan="pCode" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-      <label>Kod<input id="pKod" class="code" autocomplete="off"></label>
       <label>Ad<input id="pName" autocomplete="off"></label>
       <label>Beden / renk<input id="pVar" autocomplete="off"></label>
       <button class="b" id="pAdd">Kaydet</button>
     </div>
     <p class="hint">Ürünü önceden tanımlamak gerekmez. Yeni bir barkod okutulunca otomatik eklenir, adını sonra verebilirsiniz.</p>
   </div>
-  <div class="card yon" style="margin-top:14px">
-    <h3 style="margin-top:0">Dashboard dosyasından ürünleri aktar</h3>
-    <p class="hint">dashboard.xlsx ya da .xlsb seçin. «kod sözlüğü» sayfasındaki model kodları barkod, «Toplam» sayfasındaki kodlar ürün kodu olarak eklenir. Elle verdiğiniz adlar silinmez.</p>
-    <label>Dosya<input type="file" id="dFile" accept=".xlsx,.xlsb,.xlsm,.xls"></label>
-    <div id="dMsg" class="msg"></div>
-  </div>
-  <label style="margin:16px 0">Ara: ad, kod, barkod ya da marka<input id="pQ" autocomplete="off"></label>
+  <label style="margin:16px 0">Ara<input id="pQ" autocomplete="off"></label>
   <div id="pList"></div>
 </section>
 </main>
@@ -250,7 +177,7 @@
   <h2>Yeni sipariş</h2>
   <div class="row">
     <label>Sipariş no<input id="oNo" class="code" autocomplete="off"></label>
-    <label>Kanal<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>Web mağaza</option><option>Instagram</option><option>Şube</option><option>Diğer</option></select></label>
+    <label>Kanal<select id="oCh"><option>Trendyol</option><option>Hepsiburada</option><option>Web mağaza</option><option>Instagram</option><option>Diğer</option></select></label>
   </div>
   <label style="margin-top:10px">Müşteri (isteğe bağlı)<input id="oCust" autocomplete="off"></label>
   <div class="row" style="margin-top:10px">

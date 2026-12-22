@@ -158,5 +158,3 @@ dialog::backdrop{background:rgba(20,24,28,.45)}
 #printArea svg{width:100%;height:auto}
 
 .lab b{display:block;font-size:22px;line-height:1.1;margin-bottom:2px}
-/* depo sunucusu: işçi hesabı yönetici düğmelerini görmez */
-.isci .yon{display:none!important}
