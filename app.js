@@ -26,6 +26,7 @@ function flash(t,err){const el=flashEl||$('rMsg');el.textContent=t;el.className=
 /* ---------- helpers ---------- */
 const stockOf=bc=>[...S.stock.values()].filter(s=>s.barcode===bc&&s.qty>0).sort((a,b)=>b.qty-a.qty);
 const onShelf=sh=>[...S.stock.values()].filter(s=>s.shelf===sh&&s.qty>0);
+const qtxt=(bc,q)=>{const p=S.products.get(key(bc));if(!p||p.tip!=='seri'||!p.seriAdet)return ''+q;const k=Math.floor(q/p.seriAdet),r=q%p.seriAdet;return q+' <span class="hint">('+(k?k+' seri':'')+(k&&r?' + ':'')+(r?r+' parça':'')+')</span>'};
 const pname=bc=>{const p=S.products.get(key(bc));return p?(p.name||'Adsız')+(p.variant?' · '+p.variant:''):'Tanımsız ürün'};
 function addStock(shelf,bc,n){
   const id=key(shelf+'|'+bc),cur=S.stock.get(id);
@@ -56,27 +57,59 @@ $('rShelf').addEventListener('keydown',e=>{
   flashEl=$('rMsg');
   if(!S.shelves.has(key(c))){flash('Raf '+c+' tanımlı değil. Önce Raflar sekmesinden ekleyin.',true);$('rShelf').select();return}
   curShelf=c;$('rShelf').value=c;
-  $('rShelfName').innerHTML='Seçili raf: <span class="shelf">'+esc(c)+'</span> · '+onShelf(c).reduce((a,s)=>a+s.qty,0)+' adet';
+  $('rShelfName').innerHTML=shelfLine(c);
   flash('Tamam, şimdi ürünleri okutun');foc($('rProd'));
 });
+const shelfLine=c=>'Seçili raf: <span class="shelf">'+esc(c)+'</span> · '+onShelf(c).reduce((a,s)=>a+s.qty,0)+' adet';
+let pend=null; // product waiting for its count
+const num=id=>{const v=parseInt($(id).value,10);return v>0?v:0};
+function setTip(t){pend.tip=t;for(const b of $('rTip').children)b.classList.toggle('on',b.dataset.tip===t);$('rTek').classList.toggle('hide',t!=='tek');$('rSeri').classList.toggle('hide',t!=='seri');pendTotal();
+  const f=t==='tek'?$('rTekN'):(pend.seriAdet?$('rSeriN'):$('rSeriP'));f.focus();f.select()}
+function pendTotal(){if(!pend)return;let t='';
+  if(pend.tip==='tek'&&num('rTekN'))t='Toplam: '+num('rTekN')+' parça';
+  if(pend.tip==='seri'){const p=num('rSeriP'),n=num('rSeriN');if(p&&n)t='Toplam: '+n+' seri × '+p+' = '+(n*p)+' parça';
+    if(pend.seriAdet&&p&&p!==pend.seriAdet)t+=(t?' · ':'')+'Önceki: '+pend.seriAdet+' parça'}
+  $('rTotal').textContent=t||(pend.tip?'Adet girin':'Tek parça mı, seri mi? Seçin');
+  $('rSeriP').classList.toggle('kontrol',!!pend.seriAdet&&num('rSeriP')===pend.seriAdet)}
+function openPend(bc){const p=S.products.get(key(bc))||{};pend={bc,tip:'',seriAdet:p.seriAdet||0};
+  $('rPName').innerHTML=esc(pname(bc))+' <span class="hint code">'+esc(bc)+'</span>';
+  $('rTekN').value='';$('rSeriN').value='';$('rSeriP').value=pend.seriAdet||'';
+  $('rPend').classList.remove('hide');$('rProd').value='';
+  if(p.tip)setTip(p.tip);else{for(const b of $('rTip').children)b.classList.remove('on');$('rTek').classList.add('hide');$('rSeri').classList.add('hide');pendTotal()}
+  flash(pend.seriAdet&&p.tip==='seri'?'Seride '+pend.seriAdet+' parça yazılı — kontrol edin, kaç seri olduğunu girin':'Adet girin')}
+function closePend(){pend=null;$('rPend').classList.add('hide');foc($('rProd'))}
+$('rTip').onclick=e=>{const t=e.target.dataset.tip;if(t&&pend)setTip(t)};
+for(const id of['rTekN','rSeriP','rSeriN']){$(id).oninput=pendTotal;$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('rOk').click()}if(e.key==='Escape')closePend()})}
+$('rCancel').onclick=()=>{closePend();flash('İptal edildi')};
+$('rOk').onclick=()=>{
+  if(!pend)return;flashEl=$('rMsg');
+  if(!pend.tip){flash('Tek parça mı, seri mi? Seçin',true);return}
+  const bc=pend.bc,old=S.products.get(key(bc))||{barcode:bc,name:'',variant:''};let n,label,prod={...old,tip:pend.tip};
+  if(pend.tip==='tek'){n=num('rTekN');if(!n){flash('Kaç parça olduğunu yazın',true);$('rTekN').focus();return}label=n+' parça'}
+  else{const per=num('rSeriP'),cnt=num('rSeriN');
+    if(!per){flash('Seride kaç parça olduğunu yazın',true);$('rSeriP').focus();return}
+    if(!cnt){flash('Kaç seri olduğunu yazın',true);$('rSeriN').focus();return}
+    if(!pend.seriAdet||per===pend.seriAdet||confirm('Bu seri artık hep '+per+' parça mı?\n(Önceki: '+pend.seriAdet+' parça)\n\nTamam = evet, bundan sonra '+per+'\nİptal = sadece bu sefer'))prod.seriAdet=per;
+    n=per*cnt;label=cnt+' seri × '+per}
+  if(old.tip!==prod.tip||old.seriAdet!==prod.seriAdet||!S.products.has(key(bc)))put('products',key(bc),prod);
+  addStock(curShelf,bc,n);
+  log.unshift({shelf:curShelf,bc,n,label,t:new Date()});log.length=Math.min(log.length,30);
+  flash('+'+n+' parça · '+pname(bc)+' → '+curShelf);
+  $('rShelfName').innerHTML=shelfLine(curShelf);renderLog();closePend();
+};
 $('rProd').addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;e.preventDefault();
   const bc=$('rProd').value.trim();if(!bc)return;
   flashEl=$('rMsg');
   // scanned a shelf label by mistake → switch shelf
-  if(S.shelves.has(key(norm(bc)))){$('rShelf').value=norm(bc);$('rProd').value='';$('rShelf').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return}
+  if(S.shelves.has(key(norm(bc)))){if(pend){flash('Önce bu ürünün adedini girin ya da İptal’e basın',true);$('rProd').value='';return}$('rShelf').value=norm(bc);$('rProd').value='';$('rShelf').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return}
   if(!curShelf){flash('Önce rafı okutun',true);foc($('rShelf'));return}
-  const n=Math.max(1,parseInt($('rQty').value)||1);
-  ensureProduct(bc);addStock(curShelf,bc,n);
-  log.unshift({shelf:curShelf,bc,n,t:new Date()});log.length=Math.min(log.length,30);
-  flash('+'+n+' · '+pname(bc)+' → '+curShelf);
-  $('rProd').value='';$('rQty').value=1;foc($('rProd'));
-  $('rShelfName').innerHTML='Seçili raf: <span class="shelf">'+esc(curShelf)+'</span> · '+onShelf(curShelf).reduce((a,s)=>a+s.qty,0)+' adet';
-  renderLog();
+  if(pend){flash('Önce bu ürünün adedini girin ya da İptal’e basın',true);$('rProd').value='';return}
+  openPend(bc);
 });
 function renderLog(){
   $('rLog').innerHTML=log.length?'<table class="stack"><thead><tr><th>Saat</th><th>Ürün</th><th>Raf</th><th>Adet</th><th></th></tr></thead><tbody>'+
-  log.map((l,i)=>`<tr><td>${l.t.toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(pname(l.bc))}<br><span class="hint code">${esc(l.bc)}</span></td><td><span class="shelf">${esc(l.shelf)}</span></td><td>+${l.n}</td><td><button class="x" data-undo="${i}">Geri al</button></td></tr>`).join('')+'</tbody></table>':'Henüz bir şey yok';
+  log.map((l,i)=>`<tr><td>${l.t.toLocaleTimeString('tr',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(pname(l.bc))}<br><span class="hint code">${esc(l.bc)}</span></td><td><span class="shelf">${esc(l.shelf)}</span></td><td>+${l.n}${l.label&&l.label!==l.n+' parça'?'<br><span class="hint">'+esc(l.label)+'</span>':''}</td><td><button class="x" data-undo="${i}">Geri al</button></td></tr>`).join('')+'</tbody></table>':'Henüz bir şey yok';
 }
 $('rLog').onclick=e=>{const i=e.target.dataset.undo;if(i==null)return;const l=log[i];addStock(l.shelf,l.bc,-l.n);log.splice(i,1);renderLog();flashEl=$('rMsg');flash('Geri alındı')};
 
@@ -149,18 +182,19 @@ $('sPrint').onclick=()=>{
 /* ---------- products ---------- */
 $('pAdd').onclick=()=>{
   const bc=$('pCode').value.trim();if(!bc)return;
-  put('products',key(bc),{barcode:bc,name:$('pName').value.trim(),variant:$('pVar').value.trim()});
-  ['pCode','pName','pVar'].forEach(i=>$(i).value='');foc($('pCode'));
+  const old=S.products.get(key(bc))||{},sa=parseInt($('pSeri').value,10)>0?parseInt($('pSeri').value,10):0;
+  put('products',key(bc),{...old,barcode:bc,name:$('pName').value.trim(),variant:$('pVar').value.trim(),tip:sa?'seri':(old.tip==='seri'?'tek':old.tip||''),seriAdet:sa||0});
+  ['pCode','pName','pVar','pSeri'].forEach(i=>$(i).value='');foc($('pCode'));
 };
-$('pCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const p=S.products.get(key($('pCode').value.trim()));if(p){$('pName').value=p.name;$('pVar').value=p.variant}foc($('pName'))}});
+$('pCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const p=S.products.get(key($('pCode').value.trim()));if(p){$('pName').value=p.name;$('pVar').value=p.variant;$('pSeri').value=p.seriAdet||''}foc($('pName'))}});
 function renderProducts(){
   const q=$('pQ').value.trim().toLowerCase();
   const list=[...S.products.values()].filter(p=>(p.barcode+' '+p.name+' '+p.variant).toLowerCase().includes(q)).sort((a,b)=>(a.name||'\uffff').localeCompare(b.name||'\uffff','tr'));
   $('pList').innerHTML=list.length?'<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Stok</th><th>Raflar</th><th></th></tr></thead><tbody>'+
-  list.slice(0,400).map(p=>{const st=stockOf(p.barcode);return `<tr><td>${esc(p.name||'Adsız')}${p.variant?' · '+esc(p.variant):''}</td><td class="code">${esc(p.barcode)}</td><td><b>${st.reduce((a,s)=>a+s.qty,0)}</b></td><td>${st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join(' ')}</td><td><button class="x" data-edit="${esc(p.barcode)}" style="color:inherit">Düzenle</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">Ürün yok.</p>';
+  list.slice(0,400).map(p=>{const st=stockOf(p.barcode);return `<tr><td>${esc(p.name||'Adsız')}${p.variant?' · '+esc(p.variant):''}</td><td class="code">${esc(p.barcode)}</td><td><b>${qtxt(p.barcode,st.reduce((a,s)=>a+s.qty,0))}</b></td><td>${st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${qtxt(p.barcode,s.qty)}`).join(' ')}</td><td><button class="x" data-edit="${esc(p.barcode)}" style="color:inherit">Düzenle</button></td></tr>`}).join('')+'</tbody></table>':'<p class="hint">Ürün yok.</p>';
 }
 $('pQ').oninput=renderProducts;
-$('pList').onclick=e=>{const bc=e.target.dataset.edit;if(bc==null)return;const p=S.products.get(key(bc));$('pCode').value=p.barcode;$('pName').value=p.name;$('pVar').value=p.variant;foc($('pName'));scrollTo({top:0,behavior:'smooth'})};
+$('pList').onclick=e=>{const bc=e.target.dataset.edit;if(bc==null)return;const p=S.products.get(key(bc));$('pCode').value=p.barcode;$('pName').value=p.name;$('pVar').value=p.variant;$('pSeri').value=p.seriAdet||'';foc($('pName'));scrollTo({top:0,behavior:'smooth'})};
 
 /* ---------- find ---------- */
 function renderFind(){
@@ -168,11 +202,11 @@ function renderFind(){
   const Q=norm(q);
   if(S.shelves.has(key(Q))){
     const st=onShelf(Q);
-    $('fRes').innerHTML=`<div class="card"><h3 style="margin-top:0">Raf içeriği <span class="shelf">${esc(Q)}</span></h3>`+(st.length?'<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Adet</th></tr></thead><tbody>'+st.map(s=>`<tr><td>${esc(pname(s.barcode))}</td><td class="code">${esc(s.barcode)}</td><td><b>${s.qty}</b></td></tr>`).join('')+'</tbody></table>':'<p class="hint">Raf boş</p>')+'</div>';return;
+    $('fRes').innerHTML=`<div class="card"><h3 style="margin-top:0">Raf içeriği <span class="shelf">${esc(Q)}</span></h3>`+(st.length?'<table class="stack"><thead><tr><th>Ürün</th><th>Barkod</th><th>Adet</th></tr></thead><tbody>'+st.map(s=>`<tr><td>${esc(pname(s.barcode))}</td><td class="code">${esc(s.barcode)}</td><td><b>${qtxt(s.barcode,s.qty)}</b></td></tr>`).join('')+'</tbody></table>':'<p class="hint">Raf boş</p>')+'</div>';return;
   }
   const lq=q.toLowerCase();
   const ps=[...S.products.values()].filter(p=>p.barcode===q||(p.name+' '+p.variant+' '+p.barcode).toLowerCase().includes(lq)).slice(0,30);
-  $('fRes').innerHTML=ps.length?ps.map(p=>{const st=stockOf(p.barcode);return `<div class="card" style="margin-bottom:10px"><b>${esc(pname(p.barcode))}</b> <span class="hint code">${esc(p.barcode)}</span><div style="margin-top:6px">${st.length?st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${s.qty}`).join('&nbsp; '):'<span class="msg err">Stok yok</span>'}</div></div>`}).join(''):'<p class="hint">Sonuç bulunamadı</p>';
+  $('fRes').innerHTML=ps.length?ps.map(p=>{const st=stockOf(p.barcode);return `<div class="card" style="margin-bottom:10px"><b>${esc(pname(p.barcode))}</b> <span class="hint code">${esc(p.barcode)}</span><div style="margin-top:6px">${st.length?st.map(s=>`<span class="shelf">${esc(s.shelf)}</span> ×${qtxt(p.barcode,s.qty)}`).join('&nbsp; '):'<span class="msg err">Stok yok</span>'}</div></div>`}).join(''):'<p class="hint">Sonuç bulunamadı</p>';
 }
 $('fQ').oninput=renderFind;
 $('fQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();renderFind();$('fQ').select()}});
@@ -268,7 +302,7 @@ function renderHome(){
 function render(){if(!ready)return;renderHome();renderShelves();renderProducts();renderOrders();renderPick();renderFind()}
 
 /* ---------- camera scanning ---------- */
-const CONT=new Set(['rProd','pkScan','oProd']); // keep camera open for many scans
+const CONT=new Set(['pkScan','oProd']); // keep camera open for many scans
 let qr=null,scanTarget=null,lastCode='',lastAt=0;
 function feed(id,code){
   const el=$(id);if(!el)return;

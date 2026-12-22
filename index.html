@@ -79,11 +79,19 @@
     <div class="card">
       <label>1. Raf barkodunu okutun<span class="scanrow"><input id="rShelf" class="big code" autocomplete="off" placeholder="A-01-1"><button type="button" class="cam" data-scan="rShelf" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
       <p id="rShelfName" class="hint"></p>
-      <div class="row">
-        <label>2. Ürün barkodunu okutun<span class="scanrow"><input id="rProd" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="rProd" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
-        <label style="flex:0 0 110px">Adet<input id="rQty" type="number" min="1" value="1" class="big"></label>
+      <label>2. Ürün barkodunu okutun<span class="scanrow"><input id="rProd" class="big code" autocomplete="off"><button type="button" class="cam" data-scan="rProd" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
+      <div id="rPend" class="pend hide">
+        <p id="rPName" class="pend-ad"></p>
+        <div class="seg" id="rTip"><button type="button" data-tip="tek">Tek parça</button><button type="button" data-tip="seri">Seri</button></div>
+        <div id="rTek" class="row hide"><label>Kaç parça?<input id="rTekN" type="number" min="1" inputmode="numeric" class="big" autocomplete="off"></label></div>
+        <div id="rSeri" class="row hide">
+          <label>Seride kaç parça?<input id="rSeriP" type="number" min="1" inputmode="numeric" class="big" autocomplete="off"></label>
+          <label>Kaç seri?<input id="rSeriN" type="number" min="1" inputmode="numeric" class="big" autocomplete="off"></label>
+        </div>
+        <p id="rTotal" class="hint"></p>
+        <div class="row"><button type="button" class="b" id="rOk">Rafa ekle</button><button type="button" class="g b" id="rCancel">İptal</button></div>
       </div>
-      <p class="hint">Her okutma adedi doğrudan rafa ekler. Başka raf okutana kadar raf seçili kalır.</p>
+      <p class="hint">Her üründe adet girilmeden rafa eklenmez. Seri barkodunda seri başına parça sayısı hatırlanır, her seferinde kontrol edin. Başka raf okutana kadar raf seçili kalır.</p>
       <div id="rMsg" class="msg"></div>
     </div>
     <div class="card"><h3 style="margin-top:0">Son mal kabuller</h3><div id="rLog" class="hint">Henüz bir şey yok</div></div>
@@ -164,6 +172,7 @@
       <label>Barkod<span class="scanrow"><input id="pCode" class="code" autocomplete="off"><button type="button" class="cam" data-scan="pCode" aria-label="Kamerayla okut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8"/></svg></button></span></label>
       <label>Ad<input id="pName" autocomplete="off"></label>
       <label>Beden / renk<input id="pVar" autocomplete="off"></label>
+      <label style="flex:0 1 150px">Seride parça<input id="pSeri" type="number" min="1" inputmode="numeric" placeholder="tek parça"></label>
       <button class="b" id="pAdd">Kaydet</button>
     </div>
     <p class="hint">Ürünü önceden tanımlamak gerekmez. Yeni bir barkod okutulunca otomatik eklenir, adını sonra verebilirsiniz.</p>

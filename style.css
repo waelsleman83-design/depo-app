@@ -150,6 +150,15 @@ dialog::backdrop{background:rgba(20,24,28,.45)}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--cizgi2)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--yazi3);font-size:12px}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+/* mal kabul: adet girişi */
+.pend{margin:14px 0 4px;padding:16px;border-radius:18px;background:var(--bg);box-shadow:inset 3px 3px 8px rgba(0,0,0,.08),inset -3px -3px 8px rgba(255,255,255,.6)}
+[data-tema="koyu"] .pend{box-shadow:inset 3px 3px 8px rgba(0,0,0,.6),inset -2px -2px 6px rgba(255,255,255,.04)}
+.pend-ad{margin:0 0 12px;font-weight:700}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;padding:12px;border-radius:14px;border:0;font:inherit;font-weight:600;cursor:pointer;background:var(--bg);color:inherit;box-shadow:3px 3px 8px rgba(0,0,0,.12),-3px -3px 8px rgba(255,255,255,.7)}
+[data-tema="koyu"] .seg button{box-shadow:3px 3px 8px rgba(0,0,0,.6),-2px -2px 6px rgba(255,255,255,.05)}
+.seg button.on{background:var(--dugme);color:var(--dugme-yazi);box-shadow:none}
+input.kontrol{outline:2px dashed var(--uyari);outline-offset:2px}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}}
 #printArea{display:none}
 #printArea .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
